@@ -1042,5 +1042,20 @@ calculateRisk();
 refreshAll();
 setInterval(refreshAll,120000);
 </script>
+  <div style="text-align:center;padding:15px;color:#00ff88;background:#101820;">
+  👁 Посетителей сайта: <span id="visitors">Загрузка...</span>
+</div>
+
+<script>
+fetch('https://api.counterapi.dev/v2/youtinagers09/trading-signals-web/up')
+.then(r => r.json())
+.then(data => {
+  document.getElementById('visitors').textContent =
+    data.data?.up_count ?? data.up_count ?? '—';
+})
+.catch(() => {
+  document.getElementById('visitors').textContent = 'Недоступен';
+});
+</script>
 </body>
 </html>

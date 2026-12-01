@@ -315,9 +315,6 @@ async function getCandles(symbol,interval,limit=120) {
     close:Number(k[4]),volume:Number(k[5])
   }));
 }
-</script>
-</body>
-</html>
 function calculateSignal(symbol,candles,trend1h,trend4h,ticker) {
   const a=analyzeCandles(candles);
   const highs=candles.slice(-30).map(c=>c.high);
@@ -1043,5 +1040,8 @@ initChart();
 loadVisitorCount();
 calculateRisk();
 refreshAll();
+  </script>
+</body>
+</html>
 
 setInterval(refreshAll,120000);

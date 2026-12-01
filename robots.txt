@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://youtinagers09-cyber.github.io/trading-signals-web/sitemap.xml

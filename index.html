@@ -519,14 +519,70 @@ function analyze(candles,ticker){
  };
 }
 
-async function fetchKlines(symbol,tf,limit=100){
- const res=await fetch(`${API}/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=${limit}`);
- if(!res.ok)throw new Error("Klines API "+res.status);
- const raw=await res.json();
- return raw.map(x=>({
-  time:x[0]/1000,open:+x[1],high:+x[2],
-  low:+x[3],close:+x[4],volume:+x[5]
- }));
+const candleCache = {};
+
+async function fetchKlines(symbol, tf, limit=100){
+
+ const cacheKey = symbol + "_" + tf + "_" + limit;
+
+ // Кэш, чтобы не перегружать API
+ if(candleCache[cacheKey]){
+  const cached = candleCache[cacheKey];
+
+  if(Date.now() - cached.time < 15000){
+   return cached.data;
+  }
+ }
+
+ const url =
+  `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=${limit}`;
+
+ let lastError;
+
+ for(let attempt=1; attempt<=3; attempt++){
+
+  try{
+
+   const res = await fetch(url);
+
+   if(!res.ok){
+    throw new Error("Binance HTTP " + res.status);
+   }
+
+   const raw = await res.json();
+
+   if(!Array.isArray(raw) || raw.length===0){
+    throw new Error("Нет свечей для " + symbol);
+   }
+
+   const candles = raw.map(x=>({
+    time:Math.floor(x[0]/1000),
+    open:Number(x[1]),
+    high:Number(x[2]),
+    low:Number(x[3]),
+    close:Number(x[4]),
+    volume:Number(x[5])
+   }));
+
+   candleCache[cacheKey]={
+    time:Date.now(),
+    data:candles
+   };
+
+   return candles;
+
+  }catch(e){
+
+   lastError=e;
+
+   if(attempt<3){
+    await new Promise(resolve=>setTimeout(resolve,1000*attempt));
+   }
+
+  }
+ }
+
+ throw lastError;
 }
 
 async function fetchTicker(){

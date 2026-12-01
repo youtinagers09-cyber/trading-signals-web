@@ -2,76 +2,70 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trading Signals Web</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Signals Web 1.1</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b0e14;color:#e6edf3;font-family:Arial,sans-serif}
-header{height:60px;background:#111722;border-bottom:1px solid #252e3d;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
-.logo{font-size:20px;font-weight:bold;color:#fff}
-.logo span{color:#00d68f}
-.status{color:#00d68f;font-size:12px}
-main{padding:14px;max-width:1600px;margin:auto}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
-.card{background:#121925;border:1px solid #253043;border-radius:9px;padding:14px}
-.card small{color:#8794a8}
-.card strong{display:block;font-size:22px;margin-top:8px}
-.green{color:#00d68f!important}
-.red{color:#ff5263!important}
-.yellow{color:#e9bd57!important}
-.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:12px}
-.panel{background:#121925;border:1px solid #253043;border-radius:9px;overflow:hidden}
-.panel-head{padding:13px;border-bottom:1px solid #253043;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.panel-head h3{margin:0;font-size:15px}
-select,input,button{background:#192333;color:#e6edf3;border:1px solid #344158;border-radius:6px;padding:8px}
-button{cursor:pointer}
-button:hover{background:#26364b}
-.tf button{padding:6px 9px}
-.tf button.active{background:#1677d2;border-color:#1677d2}
-#chart{height:420px;width:100%}
-.chart-footer{padding:10px 14px;color:#8d9bb0;font-size:12px}
-.signal-box{padding:16px}
-.signal-title{display:flex;align-items:center;justify-content:space-between}
-.signal{font-size:24px;font-weight:bold}
-.signal-details{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:15px}
-.level{background:#192333;padding:10px;border-radius:6px}
-.level small{color:#8898ad;display:block;margin-bottom:6px}
-.level strong{font-size:14px}
+body{margin:0;background:#0b0e14;color:#e5eaf2;font-family:Arial,sans-serif}
+header{height:60px;background:#111722;border-bottom:1px solid #263142;padding:0 16px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:19px;font-weight:bold}.logo span{color:#00d68f}
+.status{font-size:12px;color:#00d68f}
+main{max-width:1600px;margin:auto;padding:12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.card,.panel{background:#121925;border:1px solid #263142;border-radius:9px}
+.card{padding:13px}.card small{color:#8492a7}.card strong{display:block;font-size:21px;margin-top:8px}
+.green{color:#00d68f!important}.red{color:#ff5969!important}.yellow{color:#f2c65b!important}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:12px}
+.head{padding:12px;border-bottom:1px solid #263142;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.head h3{margin:0;font-size:14px}
+button,input,select{background:#1a2433;color:#e6edf5;border:1px solid #344258;border-radius:6px;padding:8px}
+button{cursor:pointer}button:hover{background:#29394d}
+.tf button{padding:6px 10px}.tf button.active{background:#1677d2}
+#chart{height:390px;width:100%}
+.chart-info{padding:10px;color:#8998ad;font-size:12px}
+.controls{padding:10px;display:flex;gap:7px;flex-wrap:wrap}
+#search{flex:1;min-width:120px}
 table{width:100%;border-collapse:collapse;font-size:12px}
-th{color:#8794a8;text-align:left;padding:10px 7px;position:sticky;top:0;background:#121925}
-td{padding:10px 7px;border-top:1px solid #202a39}
+th{position:sticky;top:0;background:#121925;color:#8594a8;text-align:left;padding:9px 6px}
+td{padding:9px 6px;border-top:1px solid #222d3c}
 tr:hover{background:#1b2635;cursor:pointer}
-.coin{font-weight:bold}
-.symbol{color:#8794a8;font-size:10px}
 .table-scroll{max-height:520px;overflow:auto}
-.badge{padding:4px 7px;border-radius:5px;font-weight:bold;font-size:10px}
-.badge.long{background:#073d30;color:#00d68f}
-.badge.short{background:#481d29;color:#ff5263}
-.badge.wait{background:#293343;color:#aab6c6}
-#search{width:100%;margin:10px 0}
-.footer{padding:18px;text-align:center;color:#6d7b90;font-size:12px}
-@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}#chart{height:340px}.table-scroll{max-height:400px}}
+.coin{font-weight:bold}.muted{color:#8492a7}
+.badge{font-size:10px;font-weight:bold;padding:4px 6px;border-radius:4px}
+.badge.long{color:#00d68f;background:#073b2e}
+.badge.short{color:#ff5969;background:#471d28}
+.badge.wait{color:#a5b1c2;background:#293344}
+.signalbox{padding:14px}
+.sigrow{display:flex;justify-content:space-between;align-items:center}
+#signaltext{font-size:23px;font-weight:bold}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.level{background:#1a2433;padding:10px;border-radius:6px}
+.level small{display:block;color:#8796aa;margin-bottom:5px}
+.level strong{font-size:13px}
+.reason{margin-top:12px;font-size:12px;color:#9aa8bb;line-height:1.6}
+.footer{text-align:center;color:#65758a;font-size:11px;padding:15px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}#chart{height:330px}.table-scroll{max-height:430px}}
 </style>
 </head>
 <body>
 <header>
-<div class="logo">TRADING <span>SIGNALS</span></div>
-<div class="status" id="status">● Подключение Binance</div>
+<div class="logo">TRADING <span>SIGNALS 1.1</span></div>
+<div class="status" id="status">● Подключение...</div>
 </header>
 <main>
-<div class="stats">
-<div class="card"><small>BTC / USDT</small><strong id="btc">$---</strong></div>
-<div class="card"><small>Рынок 24ч</small><strong id="market">---</strong></div>
-<div class="card"><small>Монет сканера</small><strong id="count">40+</strong></div>
+<div class="cards">
+<div class="card"><small>BTC / USDT</small><strong id="btc">---</strong></div>
+<div class="card"><small>Изменение рынка</small><strong id="market">---</strong></div>
+<div class="card"><small>Монет анализируется</small><strong id="count">---</strong></div>
 <div class="card"><small>Сильные сигналы</small><strong id="strong">---</strong></div>
 </div>
 
 <div class="layout">
-<div>
+<section>
 <div class="panel">
-<div class="panel-head">
-<h3 id="chart-title">BTC/USDT</h3>
+<div class="head">
+<h3 id="charttitle">BTC/USDT</h3>
 <div class="tf">
 <button onclick="setTF('15m',this)">15m</button>
 <button class="active" onclick="setTF('1h',this)">1H</button>
@@ -80,36 +74,41 @@ tr:hover{background:#1b2635;cursor:pointer}
 </div>
 </div>
 <div id="chart"></div>
-<div class="chart-footer">Свечной график • EMA20 • EMA50 • Данные Binance</div>
+<div class="chart-info">Свечи · EMA20 · EMA50 · уровни поддержки и сопротивления</div>
 </div>
 
 <div class="panel" style="margin-top:12px">
-<div class="panel-head"><h3>Сигнал выбранной монеты</h3><span id="signal-badge" class="badge wait">WAIT</span></div>
-<div class="signal-box">
-<div class="signal-title">
-<div class="signal" id="signal-text">ОЖИДАНИЕ</div>
-<div id="confidence">--%</div>
+<div class="head"><h3>Анализ монеты</h3><span id="badge" class="badge wait">WAIT</span></div>
+<div class="signalbox">
+<div class="sigrow"><strong id="signaltext">ОЖИДАНИЕ</strong><strong id="conf">--%</strong></div>
+<div class="levels">
+<div class="level"><small>Entry</small><strong id="entry">---</strong></div>
+<div class="level"><small>Stop Loss</small><strong class="red" id="sl">---</strong></div>
+<div class="level"><small>TP1</small><strong class="green" id="tp1">---</strong></div>
+<div class="level"><small>TP2</small><strong class="green" id="tp2">---</strong></div>
+<div class="level"><small>TP3</small><strong class="green" id="tp3">---</strong></div>
+<div class="level"><small>RSI 14</small><strong id="rsi">---</strong></div>
+<div class="level"><small>EMA20</small><strong id="ema20">---</strong></div>
+<div class="level"><small>EMA50</small><strong id="ema50">---</strong></div>
+<div class="level"><small>Поддержка</small><strong id="support">---</strong></div>
+<div class="level"><small>Сопротивление</small><strong id="resistance">---</strong></div>
 </div>
-<div class="signal-details">
-<div class="level"><small>Вход (Entry)</small><strong id="entry">---</strong></div>
-<div class="level"><small>Stop Loss</small><strong id="sl" class="red">---</strong></div>
-<div class="level"><small>Take Profit 1</small><strong id="tp1" class="green">---</strong></div>
-<div class="level"><small>Take Profit 2</small><strong id="tp2" class="green">---</strong></div>
-<div class="level"><small>Take Profit 3</small><strong id="tp3" class="green">---</strong></div>
-<div class="level"><small>RSI (14)</small><strong id="rsi">---</strong></div>
-<div class="level"><small>EMA 20</small><strong id="ema20">---</strong></div>
-<div class="level"><small>EMA 50</small><strong id="ema50">---</strong></div>
+<div class="reason" id="reason">Загрузка анализа...</div>
 </div>
 </div>
-</div>
+</section>
 
-<div class="panel">
-<div class="panel-head">
-<h3>Сканер рынка</h3>
-<button onclick="refreshAll()">↻</button>
-</div>
-<div style="padding:0 10px">
-<input id="search" placeholder="Поиск монеты..." oninput="filterTable()">
+<section class="panel">
+<div class="head"><h3>Сканер рынка</h3><button onclick="refreshScanner()">↻</button></div>
+<div class="controls">
+<input id="search" placeholder="Поиск монеты..." oninput="renderScanner()">
+<select id="filter" onchange="renderScanner()">
+<option value="ALL">Все</option><option value="LONG">LONG</option>
+<option value="SHORT">SHORT</option><option value="WAIT">WAIT</option>
+</select>
+<select id="sort" onchange="renderScanner()">
+<option value="strength">Сила сигнала</option><option value="change">Изменение 24ч</option><option value="volume">Объём</option>
+</select>
 </div>
 <div class="table-scroll">
 <table>
@@ -117,12 +116,13 @@ tr:hover{background:#1b2635;cursor:pointer}
 <tbody id="tbody"></tbody>
 </table>
 </div>
+</section>
 </div>
-</div>
-<div class="footer">Trading Signals Web • Аналитический инструмент. Сигналы не гарантируют прибыль.</div>
+<div class="footer">Trading Signals Web 1.1 · Binance Public API · Сигналы не гарантируют прибыль</div>
 </main>
 
 <script>
+const API="https://api.binance.com";
 const symbols=[
 "BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","AVAXUSDT",
 "LINKUSDT","DOTUSDT","TRXUSDT","LTCUSDT","BCHUSDT","ETCUSDT","ATOMUSDT","NEARUSDT",
@@ -132,148 +132,166 @@ const symbols=[
 "HBARUSDT","VETUSDT","ALGOUSDT","ZECUSDT","JUPUSDT","ONDOUSDT","ENAUSDT","PENDLEUSDT",
 "TAOUSDT","KASUSDT"
 ];
-let selected="BTCUSDT", timeframe="1h", allData=[], candles=[], chart, candleSeries, ema20Series, ema50Series;
-const fmt=(n)=>Number(n).toLocaleString("en-US",{maximumFractionDigits:n<1?8:2});
-const api="https://api.binance.com";
-
-async function getJSON(url){
- const r=await fetch(url);
- if(!r.ok)throw Error("HTTP "+r.status);
- return r.json();
+let selected="BTCUSDT",tf="1h",scanner=[],chart,candle,ema20Line,ema50Line;
+let supportLine,resistanceLine,entryLine,stopLine,tpLines=[];
+const fmt=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:n<1?8:3});
+async function json(url){let r=await fetch(url);if(!r.ok)throw Error(r.status);return r.json()}
+function ema(a,p){let k=2/(p+1),v=a[0],o=[];for(let i=0;i<a.length;i++){v=i?a[i]*k+v*(1-k):a[i];o.push(v)}return o}
+function rsi(a,p=14){
+ if(a.length<p+1)return 50;
+ let g=0,l=0;
+ for(let i=a.length-p;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}
+ if(!l)return 100;
+ return 100-100/(1+g/l)
 }
-function ema(arr,period){
- let out=[],k=2/(period+1),prev=arr[0];
- for(let i=0;i<arr.length;i++){prev=i===0?arr[i]:arr[i]*k+prev*(1-k);out.push(prev)}
- return out;
+function macd(a){
+ let e12=ema(a,12),e26=ema(a,26),m=a.map((x,i)=>e12[i]-e26[i]),s=ema(m,9);
+ return {m:m.at(-1),s:s.at(-1),h:m.at(-1)-s.at(-1)}
 }
-function calcRSI(arr,period=14){
- if(arr.length<period+1)return 50;
- let gains=0,losses=0;
- for(let i=arr.length-period;i<arr.length;i++){
-  let d=arr[i]-arr[i-1];if(d>0)gains+=d;else losses-=d;
- }
- if(losses===0)return 100;
- let rs=(gains/period)/(losses/period);
- return 100-100/(1+rs);
+function analyse(c,ticker){
+ let closes=c.map(x=>x.close),vol=c.map(x=>x.volume);
+ let e20=ema(closes,20),e50=ema(closes,50),R=rsi(closes),M=macd(closes);
+ let price=closes.at(-1),score=0,why=[];
+ if(e20.at(-1)>e50.at(-1)){score+=2;why.push("EMA20 выше EMA50")}
+ else{score-=2;why.push("EMA20 ниже EMA50")}
+ if(price>e20.at(-1)){score+=1;why.push("цена выше EMA20")}
+ else{score-=1;why.push("цена ниже EMA20")}
+ if(R>50&&R<70){score+=1;why.push("RSI бычий")}
+ else if(R<50&&R>30){score-=1;why.push("RSI медвежий")}
+ else if(R>=70){score-=1;why.push("RSI перекуплен")}
+ else if(R<=30){score+=1;why.push("RSI перепродан")}
+ if(M.h>0){score+=1;why.push("MACD положительный")}
+ else{score-=1;why.push("MACD отрицательный")}
+ let avg=vol.slice(-21,-1).reduce((a,b)=>a+b,0)/20;
+ let vr=avg?vol.at(-1)/avg:1;
+ if(vr>1.2){score+=(closes.at(-1)>closes.at(-2)?1:-1);why.push("объём выше среднего")}
+ let lows=c.slice(-40).map(x=>x.low),highs=c.slice(-40).map(x=>x.high);
+ let sup=Math.min(...lows),res=Math.max(...highs);
+ if(price<sup*1.015){score+=1;why.push("рядом с поддержкой")}
+ if(price>res*.985){score-=1;why.push("рядом с сопротивлением")}
+ let type=score>=4?"LONG":score<=-4?"SHORT":"WAIT";
+ let conf=Math.min(95,50+Math.abs(score)*9);
+ if(type==="WAIT")conf=Math.min(conf,69);
+ return {type,score,confidence:conf,rsi:R,e20:e20.at(-1),e50:e50.at(-1),macd:M,volumeRatio:vr,support:sup,resistance:res,price,why};
 }
-function getSignal(data,closes){
- const e20=ema(closes,20),e50=ema(closes,50),rsi=calcRSI(closes);
- const bullish=e20.at(-1)>e50.at(-1);
- const change=Number(data.priceChangePercent);
- let score=0;
- if(bullish)score+=25;else score-=25;
- if(rsi>50&&rsi<70)score+=20;
- else if(rsi<50&&rsi>30)score-=20;
- if(change>0)score+=15;else score-=15;
- if(closes.at(-1)>e20.at(-1))score+=15;else score-=15;
- if(rsi>=70||rsi<=30)score=score*0.65;
- if(score>=40)return {type:"LONG",confidence:Math.min(95,65+Math.abs(score)/2),rsi,e20:e20.at(-1),e50:e50.at(-1)};
- if(score<=-40)return {type:"SHORT",confidence:Math.min(95,65+Math.abs(score)/2),rsi,e20:e20.at(-1),e50:e50.at(-1)};
- return {type:"WAIT",confidence:Math.max(40,55+Math.abs(score)/2),rsi,e20:e20.at(-1),e50:e50.at(-1)};
+async function limitedMap(items,limit,fn){
+ let out=new Array(items.length),i=0;
+ async function worker(){while(true){let n=i++;if(n>=items.length)break;try{out[n]=await fn(items[n])}catch(e){out[n]=null}}}
+ await Promise.all(Array.from({length:limit},worker));return out;
 }
-async function loadScanner(){
+async function fetchCandles(sym,interval=tf,limit=120){
+ let raw=await json(`${API}/api/v3/klines?symbol=${sym}&interval=${interval}&limit=${limit}`);
+ return raw.map(x=>({time:x[0]/1000,open:+x[1],high:+x[2],low:+x[3],close:+x[4],volume:+x[5]}));
+}
+async function refreshScanner(){
+ document.getElementById("status").textContent="● Анализ рынка...";
  try{
-  const tickers=await getJSON(api+"/api/v3/ticker/24hr");
-  const map=new Map(tickers.map(x=>[x.symbol,x]));
-  allData=symbols.filter(s=>map.has(s)).map(s=>map.get(s));
-  document.getElementById("btc").textContent="$"+fmt(Number(map.get("BTCUSDT").lastPrice));
-  const avg=allData.reduce((a,x)=>a+Number(x.priceChangePercent),0)/allData.length;
-  document.getElementById("market").textContent=(avg>=0?"+":"")+avg.toFixed(2)+"%";
-  document.getElementById("market").className=avg>=0?"green":"red";
-  document.getElementById("count").textContent=allData.length;
-  renderTable();
-  document.getElementById("status").textContent="● Binance подключен";
- }catch(e){document.getElementById("status").textContent="● Ошибка загрузки API"}
+  let tick=await json(API+"/api/v3/ticker/24hr");
+  let map=new Map(tick.map(x=>[x.symbol,x]));
+  let list=symbols.filter(s=>map.has(s)).map(s=>map.get(s));
+  let results=await limitedMap(list,5,async t=>{
+   let c=await fetchCandles(t.symbol,"1h",100);
+   let a=analyse(c,t);
+   return {...t,analysis:a};
+  });
+  scanner=results.filter(Boolean);
+  let btc=map.get("BTCUSDT");
+  document.getElementById("btc").textContent="$"+fmt(+btc.lastPrice);
+  let avg=scanner.reduce((s,x)=>s+Number(x.priceChangePercent),0)/Math.max(scanner.length,1);
+  let market=document.getElementById("market");
+  market.textContent=(avg>=0?"+":"")+avg.toFixed(2)+"%";
+  market.className=avg>=0?"green":"red";
+  document.getElementById("count").textContent=scanner.length;
+  document.getElementById("strong").textContent=scanner.filter(x=>x.analysis.type!=="WAIT"&&x.analysis.confidence>=70).length;
+  renderScanner();
+  document.getElementById("status").textContent="● Данные обновлены";
+ }catch(e){document.getElementById("status").textContent="● Ошибка API: "+e.message}
 }
-function renderTable(){
- let tbody=document.getElementById("tbody");
- tbody.innerHTML="";
- allData.sort((a,b)=>Math.abs(Number(b.priceChangePercent))-Math.abs(Number(a.priceChangePercent)));
- let strong=0;
- allData.forEach(x=>{
-  let p=Number(x.priceChangePercent);
-  let sig=p>1.8?"LONG":p<-1.8?"SHORT":"WAIT";
-  if(Math.abs(p)>3)strong++;
-  let tr=document.createElement("tr");
-  tr.dataset.symbol=x.symbol;
-  tr.innerHTML=`<td><span class="coin">${x.symbol.replace("USDT","")}</span><br><span class="symbol">USDT</span></td>
-  <td>${fmt(Number(x.lastPrice))}</td>
-  <td class="${p>=0?'green':'red'}">${p>=0?'+':''}${p.toFixed(2)}%</td>
-  <td>—</td>
-  <td><span class="badge ${sig.toLowerCase()}">${sig}</span></td>`;
-  tr.onclick=()=>selectCoin(x.symbol);
+function renderScanner(){
+ let q=document.getElementById("search").value.toUpperCase(),f=document.getElementById("filter").value,s=document.getElementById("sort").value;
+ let arr=scanner.filter(x=>x.symbol.includes(q)&& (f==="ALL"||x.analysis.type===f));
+ arr.sort((a,b)=>s==="change"?Math.abs(+b.priceChangePercent)-Math.abs(+a.priceChangePercent):s==="volume"?+b.quoteVolume- +a.quoteVolume:b.analysis.confidence-a.analysis.confidence);
+ let tbody=document.getElementById("tbody");tbody.innerHTML="";
+ arr.forEach(x=>{
+  let a=x.analysis,p=+x.priceChangePercent;
+  let tr=document.createElement("tr");tr.onclick=()=>selectCoin(x.symbol);
+  tr.innerHTML=`<td><b>${x.symbol.replace("USDT","")}</b><br><span class="muted">USDT</span></td>
+  <td>${fmt(+x.lastPrice)}</td><td class="${p>=0?'green':'red'}">${p>=0?'+':''}${p.toFixed(2)}%</td>
+  <td>${a.rsi.toFixed(1)}</td><td><span class="badge ${a.type.toLowerCase()}">${a.type} ${a.confidence.toFixed(0)}%</span></td>`;
   tbody.appendChild(tr);
  });
- document.getElementById("strong").textContent=strong;
- filterTable();
-}
-function filterTable(){
- const q=document.getElementById("search").value.toUpperCase();
- document.querySelectorAll("#tbody tr").forEach(tr=>tr.style.display=tr.dataset.symbol.includes(q)?"":"none");
 }
 function initChart(){
- chart=LightweightCharts.createChart(document.getElementById("chart"),{
-  layout:{background:{color:"#121925"},textColor:"#e1e7ef"},
-  grid:{vertLines:{color:"#1e2938"},horzLines:{color:"#1e2938"}},
-  rightPriceScale:{borderColor:"#344158"},
-  timeScale:{borderColor:"#344158",timeVisible:true,secondsVisible:false},
-  crosshair:{mode:1},
-  width:document.getElementById("chart").clientWidth,
-  height:420
- });
- candleSeries=chart.addCandlestickSeries({upColor:"#00d68f",downColor:"#ff5263",borderUpColor:"#00d68f",borderDownColor:"#ff5263",wickUpColor:"#00d68f",wickDownColor:"#ff5263"});
- ema20Series=chart.addLineSeries({color:"#f5c542",lineWidth:1});
- ema50Series=chart.addLineSeries({color:"#52a8ff",lineWidth:1});
- window.addEventListener("resize",()=>chart.applyOptions({width:document.getElementById("chart").clientWidth}));
+ const el=document.getElementById("chart");
+ chart=LightweightCharts.createChart(el,{width:el.clientWidth,height:390,
+ layout:{background:{color:"#121925"},textColor:"#e1e7ef"},
+ grid:{vertLines:{color:"#1f2a39"},horzLines:{color:"#1f2a39"}},
+ rightPriceScale:{borderColor:"#344158"},
+ timeScale:{borderColor:"#344158",timeVisible:true},
+ crosshair:{mode:1}});
+ candle=chart.addCandlestickSeries({upColor:"#00d68f",downColor:"#ff5969",borderUpColor:"#00d68f",borderDownColor:"#ff5969",wickUpColor:"#00d68f",wickDownColor:"#ff5969"});
+ ema20Line=chart.addLineSeries({color:"#f3c64e",lineWidth:1});
+ ema50Line=chart.addLineSeries({color:"#55a8ff",lineWidth:1});
+ window.addEventListener("resize",()=>chart.applyOptions({width:el.clientWidth}));
 }
-async function selectCoin(s){
- selected=s;
- document.getElementById("chart-title").textContent=s.replace("USDT","/USDT");
+function clearLines(){
+ [supportLine,resistanceLine,entryLine,stopLine,...tpLines].forEach(x=>{if(x)try{candle.removePriceLine(x)}catch(e){}});
+ tpLines=[];
+}
+function line(price,color,title,style=2){
+ return candle.createPriceLine({price,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title});
+}
+async function selectCoin(sym){
+ selected=sym;document.getElementById("charttitle").textContent=sym.replace("USDT","/USDT");
  await loadChart();
 }
 async function loadChart(){
  try{
-  const raw=await getJSON(api+`/api/v3/klines?symbol=${selected}&interval=${timeframe}&limit=200`);
-  candles=raw.map(x=>({time:x[0]/1000,open:+x[1],high:+x[2],low:+x[3],close:+x[4]}));
-  candleSeries.setData(candles);
-  const closes=candles.map(x=>x.close);
-  ema20Series.setData(candles.map((c,i)=>({time:c.time,value:ema(closes,20)[i]})));
-  ema50Series.setData(candles.map((c,i)=>({time:c.time,value:ema(closes,50)[i]})));
+  let c=await fetchCandles(selected,tf,200);
+  candle.setData(c);
+  let close=c.map(x=>x.close),e20=ema(close,20),e50=ema(close,50);
+  ema20Line.setData(c.map((x,i)=>({time:x.time,value:e20[i]})));
+  ema50Line.setData(c.map((x,i)=>({time:x.time,value:e50[i]})));
   chart.timeScale().fitContent();
-  updateSignal();
+  let t=scanner.find(x=>x.symbol===selected),a=t?.analysis||analyse(c,{});
+  updateDetails(a,c.at(-1).close);
+  clearLines();
+  supportLine=line(a.support,"#28a0ff","SUPPORT",2);
+  resistanceLine=line(a.resistance,"#ff9b45","RESIST",2);
+  let p=a.price,d=p*.012,dir=a.type==="SHORT"?-1:1;
+  entryLine=line(p,"#e8eaf0","ENTRY",0);
+  stopLine=line(p-dir*d,"#ff5969","SL",2);
+  tpLines.push(line(p+dir*d,"#00d68f","TP1",2));
+  tpLines.push(line(p+dir*d*2,"#00d68f","TP2",2));
+  tpLines.push(line(p+dir*d*3,"#00d68f","TP3",2));
  }catch(e){document.getElementById("status").textContent="● Ошибка графика"}
 }
-function setTF(tf,btn){
- timeframe=tf;
- document.querySelectorAll(".tf button").forEach(x=>x.classList.remove("active"));
- btn.classList.add("active");
- loadChart();
+function updateDetails(a,p){
+ let type=a.type;
+ let badge=document.getElementById("badge");
+ badge.className="badge "+type.toLowerCase();badge.textContent=type;
+ let txt=document.getElementById("signaltext");
+ txt.textContent=type==="LONG"?"LONG":type==="SHORT"?"SHORT":"WAIT";
+ txt.className=type==="LONG"?"green":type==="SHORT"?"red":"yellow";
+ document.getElementById("conf").textContent=a.confidence.toFixed(0)+"%";
+ let dir=type==="SHORT"?-1:1,risk=p*.012;
+ document.getElementById("entry").textContent=fmt(p);
+ document.getElementById("sl").textContent=fmt(p-dir*risk);
+ document.getElementById("tp1").textContent=fmt(p+dir*risk);
+ document.getElementById("tp2").textContent=fmt(p+dir*risk*2);
+ document.getElementById("tp3").textContent=fmt(p+dir*risk*3);
+ document.getElementById("rsi").textContent=a.rsi.toFixed(1);
+ document.getElementById("ema20").textContent=fmt(a.e20);
+ document.getElementById("ema50").textContent=fmt(a.e50);
+ document.getElementById("support").textContent=fmt(a.support);
+ document.getElementById("resistance").textContent=fmt(a.resistance);
+ document.getElementById("reason").textContent="Подтверждения: "+a.why.join(" · ");
 }
-function updateSignal(){
- if(!candles.length)return;
- let closes=candles.map(c=>c.close);
- let price=closes.at(-1),sig=getSignal({priceChangePercent:0},closes);
- let type=sig.type;
- document.getElementById("signal-badge").className="badge "+type.toLowerCase();
- document.getElementById("signal-badge").textContent=type;
- document.getElementById("signal-text").textContent=type==="LONG"?"ПОКУПКА":type==="SHORT"?"ПРОДАЖА":"ОЖИДАНИЕ";
- document.getElementById("signal-text").className="signal "+(type==="LONG"?"green":type==="SHORT"?"red":"yellow");
- document.getElementById("confidence").textContent=Math.round(sig.confidence)+"%";
- document.getElementById("entry").textContent=fmt(price);
- let risk=price*0.012, direction=type==="SHORT"?-1:1;
- document.getElementById("sl").textContent=fmt(price-direction*risk);
- document.getElementById("tp1").textContent=fmt(price+direction*risk);
- document.getElementById("tp2").textContent=fmt(price+direction*risk*2);
- document.getElementById("tp3").textContent=fmt(price+direction*risk*3);
- document.getElementById("rsi").textContent=sig.rsi.toFixed(1);
- document.getElementById("ema20").textContent=fmt(sig.e20);
- document.getElementById("ema50").textContent=fmt(sig.e50);
-}
-async function refreshAll(){await loadScanner();await loadChart()}
+function setTF(v,b){tf=v;document.querySelectorAll(".tf button").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadChart()}
 initChart();
-refreshAll();
-setInterval(loadScanner,15000);
-setInterval(loadChart,60000);
+refreshScanner().then(()=>loadChart());
+setInterval(refreshScanner,60000);
+setInterval(loadChart,30000);
 </script>
 </body>
 </html>

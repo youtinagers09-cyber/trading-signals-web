@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trading Signals Web 1.8 · Paper Trading</title>
+<title>Trading Signals Web 1.9 · Paper Trading</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -462,7 +462,7 @@ h1 {
 </head>
 <body>
 <header>
-<h1>📊 TRADING SIGNALS <span class="blue">1.8</span>
+<h1>📊 TRADING SIGNALS <span class="blue">1.9</span>
 </h1>
 <div class="header-right">
 <span class="status" id="connectionStatus">● Подключение…</span>
@@ -729,6 +729,7 @@ h1 {
 <th>Entry</th>
 <th>SL</th>
 <th>Статус</th>
+<th>Плавающий PnL $</th>
 <th>Результат %</th>
 <th>Действие</th>
 </tr>
@@ -784,7 +785,7 @@ h1 {
 <button onclick="hideSupport()">Закрыть</button>
 </div>
 </div>
-<div class="panel muted small">Trading Signals Web 1.8 · Paper Trading · Binance WebSocket. Сигналы информационные, не гарантируют прибыль. Реальные ордера не выставляются.</div>
+<div class="panel muted small">Trading Signals Web 1.9 · Paper Trading · Binance WebSocket. Сигналы информационные, не гарантируют прибыль. Автовход только при силе ≥80 и подтверждении трендов 1H/4H, RSI, объёма, MACD и свечи. Реальные ордера не выставляются.</div>
 </main>
 <script>
 "use strict";
@@ -950,7 +951,7 @@ async function getCandles(sym,interval,limit=120) {
 }
 
 function makeSignal(sym,c15,c1,c4,ticker) {
-  const a=analyze(c15),b=analyze(c1),d=analyze(c4),price=a.last;
+  const a=analyze(c15),b=analyze(c1),d=analyze(c4),price=+(ticker.lastPrice)||a.last;
   let L=0,S=0,reasons=[];
 
 if(price>a.ema20) {
@@ -1024,31 +1025,42 @@ let side="WAIT",score=Math.max(0,L,S);
   if(L>=68&&L>S)side="LONG";
   else if(S>=68&&S>L)side="SHORT";
 
+const lastCandle=c15.at(-1),prevCandle=c15.at(-2);
+const macdLong=a.macd.hist>0&&a.macd.line>a.macd.signal;
+const macdShort=a.macd.hist<0&&a.macd.line<a.macd.signal;
+const candleLong=!!(lastCandle&&prevCandle&&lastCandle.close>prevCandle.close&&lastCandle.close>lastCandle.open);
+const candleShort=!!(lastCandle&&prevCandle&&lastCandle.close<prevCandle.close&&lastCandle.close<lastCandle.open);
+const trendsAligned=side==="LONG"?b.trend==="LONG"&&d.trend==="LONG":side==="SHORT"?b.trend==="SHORT"&&d.trend==="SHORT":false;
+const rsiInRange=side==="LONG"?a.rsi>=52&&a.rsi<=68:side==="SHORT"?a.rsi>=32&&a.rsi<=48:false;
+const momentumConfirmed=side==="LONG"?macdLong&&candleLong:side==="SHORT"?macdShort&&candleShort:false;
 const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Math.max(1,recent.length),dist=Math.max(atr*1.5,price*.005),entry=price,stop=side==="SHORT"?entry+dist:entry-dist,risk=Math.abs(entry-stop);
   const stretch=Math.abs(price-a.ema20)/Math.max(price,1e-12)*100;
-  if(side!=="WAIT"&&stretch>2){side="WAIT";reasons.push("Фильтр: цена слишком далеко от EMA20 ("+stretch.toFixed(2)+"%)");}
+  if(side!=="WAIT"&&stretch>1.25){side="WAIT";reasons.push("Фильтр: цена далеко от EMA20 ("+stretch.toFixed(2)+"%)");}
+  if(side!=="WAIT"&&!trendsAligned){side="WAIT";reasons.push("Фильтр: тренды 1H и 4H не совпадают");}
+  if(side!=="WAIT"&&!rsiInRange){side="WAIT";reasons.push("Фильтр: RSI вне рабочего диапазона");}
+  if(side!=="WAIT"&&a.volRatio<.9){side="WAIT";reasons.push("Фильтр: объём ниже подтверждающего уровня");}
+  if(side!=="WAIT"&&!momentumConfirmed){side="WAIT";reasons.push("Фильтр: нет подтверждения MACD и свечи");}
+  if(side!=="WAIT"&&score<80){side="WAIT";reasons.push("Фильтр: сила сигнала ниже 80/100");}
 
 const tp1=side==="SHORT"?entry-risk:entry+risk,tp2=side==="SHORT"?entry-risk*2:entry+risk*2,tp3=side==="SHORT"?entry-risk*3:entry+risk*3;
 
-if(side!=="WAIT"&&a.volRatio<.65) {
-    side="WAIT";
-    reasons.push("Сигнал отфильтрован: объём слишком низкий");
-
-  }
-  if(side==="WAIT")reasons.push("Нет достаточных подтверждений");
+if(side==="WAIT")reasons.push("Нет достаточных подтверждений");
 
 const strategy=side==="WAIT"?"No entry":(b.trend===side&&d.trend===side?"Trend alignment":"Momentum / partial trend");
 return {
-    symbol:sym,price,change:+ticker.priceChangePercent,volume:+ticker.quoteVolume,signal:side,score:Math.min(100,score),rsi:a.rsi,ema20:a.ema20,ema50:a.ema50,trend:a.trend,trend1h:b.trend,trend4h:d.trend,volRatio:a.volRatio,strategy,entry,stop,tp1,tp2,tp3,candles:c15,reasons
+    symbol:sym,price,change:+ticker.priceChangePercent,volume:+ticker.quoteVolume,signal:side,score:Math.min(100,score),qualityApproved:side!=="WAIT"&&trendsAligned&&rsiInRange&&a.volRatio>=.9&&momentumConfirmed&&stretch<=1.25&&score>=80,rsi:a.rsi,ema20:a.ema20,ema50:a.ema50,trend:a.trend,trend1h:b.trend,trend4h:d.trend,volRatio:a.volRatio,strategy,entry,stop,tp1,tp2,tp3,candles:c15,reasons
   }
   ;
 
 }
 
 async function scanCoin(sym,ticker) {
-  const [c15,c1,c4]=await Promise.all([getCandles(sym,"15m",120),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
+  const [raw15,raw1,raw4]=await Promise.all([getCandles(sym,"15m",120),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
+  // Exclude the currently forming candle from signal calculations.
+  const c15=raw15.length>2?raw15.slice(0,-1):raw15;
+  const c1=raw1.length>2?raw1.slice(0,-1):raw1;
+  const c4=raw4.length>2?raw4.slice(0,-1):raw4;
   return makeSignal(sym,c15,c1,c4,ticker);
-
 }
 
 async function refreshAll() {
@@ -1389,11 +1401,28 @@ async function loadChart(sym) {
         price:l.price,color:l.color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:l.title
       }
       )));
-      if(x.signal!=="WAIT")candleSeries.setMarkers([ {
-        time:cs.at(-1).time,position:x.signal==="LONG"?"belowBar":"aboveBar",color:x.signal==="LONG"?"#19c784":"#ff5364",shape:x.signal==="LONG"?"arrowUp":"arrowDown",text:x.signal+" "+x.score
-      }
-      ]);
-
+      const markers=[];
+      if(x.signal!=="WAIT")markers.push({time:cs.at(-1).time,position:x.signal==="LONG"?"belowBar":"aboveBar",color:x.signal==="LONG"?"#19c784":"#ff5364",shape:x.signal==="LONG"?"arrowUp":"arrowDown",text:"СИГНАЛ "+x.signal+" "+x.score});
+      const firstTime=cs[0]?.time,lastTime=cs.at(-1)?.time;
+      const intervalSeconds=({"1m":60,"3m":180,"5m":300,"15m":900,"30m":1800,"1h":3600,"2h":7200,"4h":14400,"6h":21600,"8h":28800,"12h":43200,"1d":86400})[timeframe]||900;
+      const candleForTime=(timestamp)=>{
+        if(!Number.isFinite(timestamp)||timestamp<firstTime||timestamp>lastTime+intervalSeconds)return null;
+        const target=Math.floor(timestamp/intervalSeconds)*intervalSeconds;
+        let lo=0,hi=cs.length-1,answer=null;
+        while(lo<=hi){const mid=(lo+hi)>>1;if(cs[mid].time<=target){answer=cs[mid];lo=mid+1;}else hi=mid-1;}
+        return answer;
+      };
+      trades.filter(t=>t.symbol===sym).forEach(t=>{
+        const opened=Date.parse(t.openedAt||"");
+        const entryCandle=candleForTime(opened/1000);
+        if(entryCandle)markers.push({time:entryCandle.time,position:t.side==="LONG"?"belowBar":"aboveBar",color:t.side==="LONG"?"#19c784":"#ff5364",shape:t.side==="LONG"?"arrowUp":"arrowDown",text:"ВХОД "+t.side+(t.auto?" AUTO":"")});
+        const closed=Date.parse(t.closedAtISO||"");
+        const exitCandle=t.status==="CLOSED"?candleForTime(closed/1000):null;
+        if(exitCandle)markers.push({time:exitCandle.time,position:t.side==="LONG"?"aboveBar":"belowBar",color:(+t.pnlDollar||0)>=0?"#19c784":"#ff5364",shape:"circle",text:"ВЫХОД "+((+t.pnlDollar||0)>=0?"+$":"-$")+Math.abs(+t.pnlDollar||0).toFixed(2)});
+      });
+      const markerByTime=new Map();
+      markers.forEach(m=>{const key=m.time,existing=markerByTime.get(key);if(existing){existing.text+=" · "+m.text;}else markerByTime.set(key,{...m});});
+      candleSeries.setMarkers([...markerByTime.values()].sort((a,b)=>a.time-b.time));
     }
     chart.timeScale().fitContent();
     $("chartInfo").textContent=`LIVE · ${sym} · ${timeframe} · ${cs.length} свечей`;
@@ -1428,7 +1457,7 @@ function calculateRisk() {
 function notifySignals(res,old) {
   res.forEach(x=> {
     const before=old[x.symbol];
-    if(before&&before.signal!==x.signal&&["LONG","SHORT"].includes(x.signal)&&x.score>=68) {
+    if(before&&before.signal!==x.signal&&["LONG","SHORT"].includes(x.signal)&&x.score>=80&&x.qualityApproved) {
       const now=new Date(),item= {
         id:Date.now()+Math.random(),symbol:x.symbol,side:x.signal,score:x.score,time:now.toISOString(),timeText:now.toLocaleString("ru-RU", {
           year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"
@@ -1565,6 +1594,20 @@ function getFloatingPnL() {
     return sum+(price-(+t.entry||price))/Math.max(+t.entry||price,1)*((+t.capitalAtEntry||PAPER_START_BALANCE)/100)*(t.side==="SHORT"?-1:1);
   },0);
 }
+function getTradeFloatingPnL(t,price) {
+  const current=Number.isFinite(+price)?+price:(+t.entry||0),entry=+t.entry||current,dir=t.side==="SHORT"?-1:1;
+  const qty=Number.isFinite(+t.remainingQty)?Math.max(0,+t.remainingQty):Math.max(0,+t.quantity||0);
+  return (current-entry)*dir*qty;
+}
+function updateTradeFloatingCells(symbol,price) {
+  trades.filter(t=>t.status==="OPEN"&&t.symbol===symbol).forEach(t=>{
+    const cell=$("floating-"+t.id);if(!cell)return;
+    const value=getTradeFloatingPnL(t,price);
+    cell.textContent=(value>=0?"+$":"-$")+number(Math.abs(value),2);
+    cell.className=value>0?"green":value<0?"red":"muted";
+  });
+}
+
 function renderPaperMetrics() {
   const equity=getPaperEquity(),floating=getFloatingPnL(),today=getTodayRealizedPnL(),limit=PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100;
   if($("paperBalance"))$("paperBalance").textContent="$"+number(equity,2);
@@ -1579,7 +1622,7 @@ function autoOpenPaperTrades(results) {
   try{if(localStorage.getItem("TS17_AUTO_SIGNAL_DAY")!==todayKey){autoSignalState={};localStorage.setItem("TS17_AUTO_SIGNAL_DAY",todayKey);stateChanged=true;}}catch{}
   if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)) { renderPaperMetrics(); return; }
   for(const x of results) {
-    const side=["LONG","SHORT"].includes(x.signal)&&x.score>=68?x.signal:"WAIT";
+    const side=["LONG","SHORT"].includes(x.signal)&&x.score>=80&&x.qualityApproved?x.signal:"WAIT";
     const previous=autoSignalState[x.symbol]||"";
     // Record WAIT so a later fresh signal can trigger again. Repeated scans of the same side do not duplicate trades.
     if(side==="WAIT") { if(previous!=="WAIT") { autoSignalState[x.symbol]="WAIT"; stateChanged=true; } continue; }
@@ -1602,7 +1645,7 @@ function addTrade() {
   if(trades.filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN){alert("Достигнут лимит открытых виртуальных позиций: "+PAPER_MAX_OPEN);return;}
   if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)){alert("Достигнут дневной лимит убытка. Новые сделки остановлены до завтра.");return;}
   const x=market[selectedSymbol];
-  if(!x||x.signal==="WAIT") { alert("Выберите монету с сигналом LONG или SHORT."); return; }
+  if(!x||x.signal==="WAIT"||!x.qualityApproved) { alert("Выберите монету с подтверждённым сигналом (сила ≥80, тренды 1H/4H, RSI, объём, MACD и свеча)."); return; }
   if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { alert("По этой монете уже есть открытая сделка."); return; }
   const now=new Date(),entry=+x.price||+x.entry,shift=entry-(+x.entry||entry),stop=(+x.stop||entry)-shift,tp1=(+x.tp1||entry)-shift,tp2=(+x.tp2||entry)-shift,tp3=(+x.tp3||entry)-shift;
   const equity=Math.max(0,getPaperEquity()),distance=Math.abs(entry-stop),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=distance?riskCash/distance:0;
@@ -1643,6 +1686,7 @@ function monitorTradePrice(symbol,price) {
     if(reached(t.tp3)&&!t.tp3Hit){realizePaper(t,+t.tp3,t.remainingQty);t.tp3Hit=true;finishTrade(t,+t.tp3,"TP3");changed=true;return;}
     if(t.status==="OPEN"&&stopped()){finishTrade(t,t.stop,t.tp1Hit?"BE / STOP LOSS":"STOP LOSS");changed=true;}
   });
+  updateTradeFloatingCells(symbol,price);
   if(changed){saveTrades();renderJournal();}
   else renderPaperMetrics();
 }
@@ -1699,10 +1743,11 @@ function renderJournal() {
 
 $("journalBody").innerHTML=trades.length?trades.slice().reverse().map(t=> {
     const r=+t.result||0,cls=r>0?"green":r<0?"red":"muted",status=t.status==="OPEN"?`OPEN${t.auto?" · AUTO":""} · ${t.tp1Hit?"TP1 ✓ · SL BE":"TP1 ○"} · ${t.tp2Hit?"TP2 ✓ · трейлинг":"TP2 ○"}`:`CLOSED · ${t.closeReason||""}`;
-    return `<tr><td>${t.date||"—"}</td><td>${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
+    const floating=t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,floatClass=floating>0?"green":floating<0?"red":"muted";
+    return `<tr><td>${t.date||"—"}</td><td>${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td id="floating-${t.id}" class="${floatClass}">${t.status==="OPEN"?(floating>=0?"+$":"-$")+number(Math.abs(floating),2):"—"}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
 
   }
-  ).join(""):'<tr><td colspan="8" class="muted">Сделок пока нет</td></tr>';
+  ).join(""):'<tr><td colspan="9" class="muted">Сделок пока нет</td></tr>';
   renderPaperMetrics();
   renderBalanceChart();
 
@@ -1771,7 +1816,7 @@ function exportCSV() {
     return;
 
   }
-  const rows=[["Дата","Монета","Сторона","Стратегия","Вход","SL","TP1","TP2","TP3","Статус","PnL $","Результат %","Причина"],...trades.map(t=>[t.date,t.symbol,t.side,t.strategy||"Legacy",t.entry,t.stop,t.tp1,t.tp2,t.tp3,t.status,t.pnlDollar,t.result,t.closeReason||""])],csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="trading-signals-journal.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  const rows=[["Дата","Монета","Сторона","Стратегия","Вход","SL","TP1","TP2","TP3","Статус","PnL $","Плавающий PnL $","Результат %","Причина"],...trades.map(t=>[t.date,t.symbol,t.side,t.strategy||"Legacy",t.entry,t.stop,t.tp1,t.tp2,t.tp3,t.status,t.pnlDollar,t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,t.result,t.closeReason||""])],csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="trading-signals-journal.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function loadVisitorCount(){try{const r=await fetch("https://api.counterapi.dev/v1/youtinagers09/trading-signals-web/up",{cache:"no-store"});if(!r.ok)throw Error("Counter HTTP "+r.status);const d=await r.json();$("visitorCount").textContent=Number(d.count??d.value).toLocaleString("ru-RU");}catch{$("visitorCount").textContent="недоступен";}}
 function copyWallet(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(WALLET).then(()=>alert("Адрес скопирован")).catch(()=>prompt("Скопируйте кошелёк:",WALLET));else prompt("Скопируйте кошелёк:",WALLET);}
 function openTronscan(){window.open("https://tronscan.org/#/address/"+WALLET,"_blank","noopener");}
@@ -1867,7 +1912,8 @@ initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderP
       window.closedPositions,
       window.tradeHistory,
       window.tradesHistory,
-      window.trades
+      window.trades,
+      typeof trades !== "undefined" ? trades : null
     ];
 
     for (const arr of possibleArrays) {

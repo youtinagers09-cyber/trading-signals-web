@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trading Signals · Bybit USDT Perpetual · Paper Trading</title>
+<title>Trading Signals Web 2.0 · Separate Scalp Account</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -462,7 +462,7 @@ h1 {
 </head>
 <body>
 <header>
-<h1>📊 TRADING SIGNALS <span class="blue">BYBIT</span>
+<h1>📊 TRADING SIGNALS <span class="blue">2.0</span>
 </h1>
 <div class="header-right">
 <span class="status" id="connectionStatus">● Подключение…</span>
@@ -490,7 +490,7 @@ h1 {
 <div class="metric-value" id="marketBreadth">—</div>
 </div>
 <div class="metric market-card">
-<div class="metric-label">Монет Bybit</div>
+<div class="metric-label">Сканировано</div>
 <div class="metric-value" id="coinCount">—</div>
 </div>
 </section>
@@ -515,7 +515,6 @@ h1 {
 <div class="layout" style="margin-top:15px">
 <section class="panel">
 <h2>🔎 Сканер криптовалют</h2>
-<div class="small muted" style="margin-bottom:8px">Bybit USDT perpetual: все активные контракты доступны в списке. Технический сигнал рассчитывается для 40 самых ликвидных рынков; остальные отображаются и доступны для графика.</div>
 <div class="form-row">
 <label>Поиск:</label>
 <input id="coinSearch" placeholder="BTC, ETH…" oninput="renderScanner()">
@@ -567,6 +566,9 @@ h1 {
 <section class="panel">
 <h2 id="chartTitle">График BTCUSDT</h2>
 <div class="toolbar">
+<button onclick="setTimeframe('1m',this)">1м</button>
+<button onclick="setTimeframe('3m',this)">3м</button>
+<button onclick="setTimeframe('5m',this)">5м</button>
 <button class="active" onclick="setTimeframe('15m',this)">15м</button>
 <button onclick="setTimeframe('1h',this)">1ч</button>
 <button onclick="setTimeframe('4h',this)">4ч</button>
@@ -679,14 +681,22 @@ h1 {
 </div>
 <section class="panel">
 <h2>📒 Виртуальный терминал и журнал</h2>
+<div class="form-row">
+<label>Счёт для новых сделок:</label>
+<select id="paperAccountSelect" onchange="setPaperAccount(this.value)"><option value="MAIN">Основной</option><option value="SCALP">Скальпинг</option></select>
+<label>Стартовый капитал скальпинга $:</label>
+<input id="scalpCapitalInput" type="number" min="10" step="50" value="1000" onchange="setScalpCapital(this.value)"><label>Комиссия скальпинга % за сторону:</label><input id="scalpFeeInput" type="number" min="0" max="1" step="0.01" value="0.04" onchange="setScalpFee(this.value)">
+</div>
 <div class="grid" style="margin-bottom:12px">
 <div class="metric"><div class="metric-label">Виртуальный баланс</div><div class="metric-value" id="paperBalance">$1,000.00</div></div>
 <div class="metric"><div class="metric-label">Плавающий PnL</div><div class="metric-value" id="paperFloating">$0.00</div></div>
 <div class="metric"><div class="metric-label">Результат сегодня</div><div class="metric-value" id="paperToday">$0.00</div></div>
 <div class="metric"><div class="metric-label">Дневной лимит</div><div class="metric-value" id="paperDailyLimit">$30.00</div></div>
+<div class="metric"><div class="metric-label">Отдельный баланс скальпинга</div><div class="metric-value" id="scalpBalance">$1,000.00</div></div>
+<div class="metric"><div class="metric-label">PnL скальпинг-счёта</div><div class="metric-value" id="scalpPnL">$0.00</div></div>
 </div>
 <div class="form-row">
-<button class="action-button" onclick="addTrade()">＋ Добавить вручную</button><span class="small green">● Автосделки · инверсия LONG↔SHORT · риск 1% · максимум 5 позиций · лимит убытка 3%/день</span>
+<button class="action-button" onclick="addTrade()">＋ Добавить вручную</button><span class="small green">● Автовход на выбранный счёт · риск 1% · лимит 5 позиций на счёт · дневной стоп 3%</span>
 <button onclick="exportCSV()">Экспорт CSV</button>
 <button onclick="clearJournal()">Очистить</button>
 </div>
@@ -720,11 +730,6 @@ h1 {
 <div class="metric-value red" id="maxDrawdown">—</div>
 </div>
 </div>
-<div class="toolbar" style="margin-top:12px;margin-bottom:10px">
-<button id="journalAllTab" class="active" onclick="setJournalTab('all')">Все позиции <span id="allPositionsCount">0</span></button>
-<button id="journalInvertedTab" onclick="setJournalTab('inverted')">Инверторные позиции <span id="invertedPositionsCount">0</span></button>
-</div>
-<p class="muted small" id="journalTabDescription">Показываются все виртуальные позиции.</p>
 <div class="scroll" style="margin-top:12px">
 <table id="journalTable">
 <thead>
@@ -735,6 +740,7 @@ h1 {
 <th>Entry</th>
 <th>SL</th>
 <th>Статус</th>
+<th>Плавающий PnL $</th>
 <th>Результат %</th>
 <th>Действие</th>
 </tr>
@@ -790,18 +796,16 @@ h1 {
 <button onclick="hideSupport()">Закрыть</button>
 </div>
 </div>
-<div class="panel muted small">Trading Signals · Bybit USDT Perpetual · Paper Trading. Сигналы информационные, не гарантируют прибыль. Реальные ордера не выставляются.</div>
+<div class="panel muted small">Trading Signals Web 2.0 · Main + Scalp Paper Accounts · Binance WebSocket. Сигналы информационные, не гарантируют прибыль. Автовход только при силе ≥80 и подтверждении трендов 1H/4H, RSI, объёма, MACD и свечи. Реальные ордера не выставляются.</div>
 </main>
 <script>
 "use strict";
 
-const API="https://api.bybit.com";
+const API="https://api.binance.com";
 
 const WALLET="TFBsLM6CbwbLUAvYkBYoZ2t42GRibCbto9";
 
-let SYMBOLS=["BTCUSDT","ETHUSDT","SOLUSDT"];
-let symbolListLoaded=false;
-const SCAN_LIMIT=40; // Scan 40 highest-turnover markets; all active Bybit USDT perpetuals remain visible.
+const SYMBOLS=["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","DOGEUSDT","ADAUSDT","AVAXUSDT","LINKUSDT","DOTUSDT","TRXUSDT","LTCUSDT","BCHUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","INJUSDT","SUIUSDT","ATOMUSDT","FILUSDT","ETCUSDT","ICPUSDT","RENDERUSDT","AAVEUSDT","UNIUSDT","MKRUSDT","TIAUSDT","SEIUSDT","FETUSDT","TONUSDT","WIFUSDT","PEPEUSDT","SHIBUSDT","GALAUSDT","RUNEUSDT","EGLDUSDT","XLMUSDT","HBARUSDT","VETUSDT","ALGOUSDT","SANDUSDT","MANAUSDT","CRVUSDT","JUPUSDT","JTOUSDT","ENAUSDT","WLDUSDT","ORDIUSDT","ONDOUSDT"];
 
 let market= {
 
@@ -823,8 +827,9 @@ catch {
 }
 let toastTimer=null;
 const PAPER_START_BALANCE=1000, PAPER_RISK_PERCENT=1, PAPER_MAX_OPEN=5, PAPER_DAILY_LOSS_LIMIT=3, PAPER_TRAIL_PERCENT=0.75;
-const INVERT_PAPER_TRADES=true; // LONG signal -> SHORT trade; SHORT signal -> LONG trade
-let activeJournalTab="all";
+const SCALP_START_KEY="TS20_SCALP_START_BALANCE", SCALP_FEE_KEY="TS20_SCALP_FEE", PAPER_ACCOUNT_KEY="TS20_ACTIVE_PAPER_ACCOUNT";
+let activePaperAccount="MAIN",scalpStartBalance=1000,scalpFeePercent=0.04;
+try{activePaperAccount=localStorage.getItem(PAPER_ACCOUNT_KEY)==="SCALP"?"SCALP":"MAIN";scalpStartBalance=Math.max(10,+localStorage.getItem(SCALP_START_KEY)||1000);scalpFeePercent=Math.max(0,+localStorage.getItem(SCALP_FEE_KEY)||0.04);}catch{}
 let autoSignalState={};
 try { autoSignalState=JSON.parse(localStorage.getItem("TS17_AUTO_SIGNAL_STATE")||"{}"); if(!autoSignalState||typeof autoSignalState!=="object")autoSignalState={}; } catch { autoSignalState={}; }
 let tickerSocket=null, chartSocket=null, chartStreamGeneration=0, chartCandles=[];
@@ -950,36 +955,17 @@ function analyze(c) {
 
 }
 
-async function getBybitJSON(url) {
-  const data=await getJSON(url);
-  if(data.retCode!==0) throw Error("Bybit: "+(data.retMsg||data.retCode));
-  return data.result;
-}
-
-async function loadBybitSymbols() {
-  if(symbolListLoaded) return;
-  let cursor="", all=[];
-  do {
-    const url=API+"/v5/market/instruments-info?category=linear&limit=1000"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
-    const result=await getBybitJSON(url);
-    all=all.concat(result.list||[]);
-    cursor=result.nextPageCursor||"";
-  } while(cursor);
-  SYMBOLS=all.filter(x=>x.status==="Trading"&&x.quoteCoin==="USDT"&&x.symbol.endsWith("USDT")).map(x=>x.symbol);
-  if(!SYMBOLS.length) throw Error("Bybit не вернул активные USDT perpetual-контракты");
-  symbolListLoaded=true;
-}
-
 async function getCandles(sym,interval,limit=120) {
-  const iv={"1m":"1","3m":"3","5m":"5","15m":"15","30m":"30","1h":"60","2h":"120","4h":"240","6h":"360","12h":"720","1d":"D"}[interval]||"15";
-  const result=await getBybitJSON(`${API}/v5/market/kline?category=linear&symbol=${sym}&interval=${iv}&limit=${limit}`);
-  return (result.list||[]).slice().reverse().map(k=>({
-    time:Math.floor(+k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5]
-  }));
+  const raw=await getJSON(`${API}/api/v3/klines?symbol=${sym}&interval=${interval}&limit=${limit}`);
+  return raw.map(k=>( {
+    time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5]
+  }
+  ));
+
 }
 
 function makeSignal(sym,c15,c1,c4,ticker) {
-  const a=analyze(c15),b=analyze(c1),d=analyze(c4),price=a.last;
+  const a=analyze(c15),b=analyze(c1),d=analyze(c4),price=+(ticker.lastPrice)||a.last;
   let L=0,S=0,reasons=[];
 
 if(price>a.ema20) {
@@ -1053,80 +1039,110 @@ let side="WAIT",score=Math.max(0,L,S);
   if(L>=68&&L>S)side="LONG";
   else if(S>=68&&S>L)side="SHORT";
 
-const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Math.max(1,recent.length),dist=Math.max(atr*1.5,price*.005),entry=price,stop=side==="SHORT"?entry+dist:entry-dist,risk=Math.abs(entry-stop);
+const lastCandle=c15.at(-1),prevCandle=c15.at(-2);
+const macdLong=a.macd.hist>0&&a.macd.line>a.macd.signal;
+const macdShort=a.macd.hist<0&&a.macd.line<a.macd.signal;
+const candleLong=!!(lastCandle&&prevCandle&&lastCandle.close>prevCandle.close&&lastCandle.close>lastCandle.open);
+const candleShort=!!(lastCandle&&prevCandle&&lastCandle.close<prevCandle.close&&lastCandle.close<lastCandle.open);
+const trendsAligned=side==="LONG"?b.trend==="LONG"&&d.trend==="LONG":side==="SHORT"?b.trend==="SHORT"&&d.trend==="SHORT":false;
+const rsiInRange=side==="LONG"?a.rsi>=52&&a.rsi<=68:side==="SHORT"?a.rsi>=32&&a.rsi<=48:false;
+const momentumConfirmed=side==="LONG"?macdLong&&candleLong:side==="SHORT"?macdShort&&candleShort:false;
+const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Math.max(1,recent.length),dist=activePaperAccount==="SCALP"?Math.max(atr*1.1,price*.0015):Math.max(atr*1.5,price*.005),entry=price,stop=side==="SHORT"?entry+dist:entry-dist,risk=Math.abs(entry-stop);
   const stretch=Math.abs(price-a.ema20)/Math.max(price,1e-12)*100;
-  if(side!=="WAIT"&&stretch>2){side="WAIT";reasons.push("Фильтр: цена слишком далеко от EMA20 ("+stretch.toFixed(2)+"%)");}
+  if(side!=="WAIT"&&stretch>1.25){side="WAIT";reasons.push("Фильтр: цена далеко от EMA20 ("+stretch.toFixed(2)+"%)");}
+  if(side!=="WAIT"&&!trendsAligned){side="WAIT";reasons.push("Фильтр: тренды 1H и 4H не совпадают");}
+  if(side!=="WAIT"&&!rsiInRange){side="WAIT";reasons.push("Фильтр: RSI вне рабочего диапазона");}
+  if(side!=="WAIT"&&a.volRatio<.9){side="WAIT";reasons.push("Фильтр: объём ниже подтверждающего уровня");}
+  if(side!=="WAIT"&&!momentumConfirmed){side="WAIT";reasons.push("Фильтр: нет подтверждения MACD и свечи");}
+  if(side!=="WAIT"&&score<80){side="WAIT";reasons.push("Фильтр: сила сигнала ниже 80/100");}
 
-const tp1=side==="SHORT"?entry-risk:entry+risk,tp2=side==="SHORT"?entry-risk*2:entry+risk*2,tp3=side==="SHORT"?entry-risk*3:entry+risk*3;
+const r2=activePaperAccount==="SCALP"?1.5:2,r3=activePaperAccount==="SCALP"?2:3;const tp1=side==="SHORT"?entry-risk:entry+risk,tp2=side==="SHORT"?entry-risk*r2:entry+risk*r2,tp3=side==="SHORT"?entry-risk*r3:entry+risk*r3;
 
-if(side!=="WAIT"&&a.volRatio<.65) {
-    side="WAIT";
-    reasons.push("Сигнал отфильтрован: объём слишком низкий");
-
-  }
-  if(side==="WAIT")reasons.push("Нет достаточных подтверждений");
+if(side==="WAIT")reasons.push("Нет достаточных подтверждений");
 
 const strategy=side==="WAIT"?"No entry":(b.trend===side&&d.trend===side?"Trend alignment":"Momentum / partial trend");
 return {
-    symbol:sym,price,change:+ticker.priceChangePercent,volume:+ticker.quoteVolume,signal:side,score:Math.min(100,score),rsi:a.rsi,ema20:a.ema20,ema50:a.ema50,trend:a.trend,trend1h:b.trend,trend4h:d.trend,volRatio:a.volRatio,strategy,entry,stop,tp1,tp2,tp3,candles:c15,reasons
+    symbol:sym,price,change:+ticker.priceChangePercent,volume:+ticker.quoteVolume,signal:side,score:Math.min(100,score),qualityApproved:side!=="WAIT"&&trendsAligned&&rsiInRange&&a.volRatio>=.9&&momentumConfirmed&&stretch<=1.25&&score>=80,rsi:a.rsi,ema20:a.ema20,ema50:a.ema50,trend:a.trend,trend1h:b.trend,trend4h:d.trend,volRatio:a.volRatio,strategy,entry,stop,tp1,tp2,tp3,candles:c15,reasons
   }
   ;
 
 }
 
 async function scanCoin(sym,ticker) {
-  const [c15,c1,c4]=await Promise.all([getCandles(sym,"15m",120),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
+  const signalInterval=activePaperAccount==="SCALP"?( ["1m","3m","5m"].includes(timeframe)?timeframe:"5m" ):"15m";
+  const [raw15,raw1,raw4]=await Promise.all([getCandles(sym,signalInterval,150),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
+  // Exclude the currently forming candle from signal calculations.
+  const c15=raw15.length>2?raw15.slice(0,-1):raw15;
+  const c1=raw1.length>2?raw1.slice(0,-1):raw1;
+  const c4=raw4.length>2?raw4.slice(0,-1):raw4;
   return makeSignal(sym,c15,c1,c4,ticker);
-
 }
 
 async function refreshAll() {
   if(scanBusy)return;
   scanBusy=true;
-  $("connectionStatus").textContent="● Загрузка Bybit…";
+  $("connectionStatus").textContent="● Обновление…";
   try {
-    await loadBybitSymbols();
-    const result=await getBybitJSON(API+"/v5/market/tickers?category=linear");
-    const tickers=result.list||[],map={};
-    tickers.forEach(t=>{
-      const normalized={...t,lastPrice:+t.lastPrice,priceChangePercent:+t.price24hPcnt*100,quoteVolume:+t.turnover24h};
-      map[t.symbol]=normalized;
-    });
-    updateMarketCards(map);
-    const prior={...market};
-    // Put every active Bybit USDT perpetual into the scanner; the less liquid symbols
-    // stay visible with WAIT until selected for a full technical scan.
-    SYMBOLS.forEach(sym=>{
-      const t=map[sym]; if(!t)return;
-      market[sym]={symbol:sym,price:t.lastPrice,change:t.priceChangePercent,volume:t.quoteVolume,signal:"WAIT",score:0,rsi:50,trend:"WAIT",volRatio:0,
-        entry:t.lastPrice,stop:t.lastPrice,tp1:t.lastPrice,tp2:t.lastPrice,tp3:t.lastPrice,reasons:["Ожидает технического сканирования"]};
-    });
-    const scanSymbols=SYMBOLS.filter(s=>map[s]).sort((a,b)=>map[b].quoteVolume-map[a].quoteVolume).slice(0,SCAN_LIMIT);
-    const results=[];
-    for(let i=0;i<scanSymbols.length;i+=2){
-      const batch=scanSymbols.slice(i,i+2);
-      const done=await Promise.allSettled(batch.map(s=>scanCoin(s,map[s])));
-      done.forEach(r=>{if(r.status==="fulfilled")results.push(r.value);else console.warn("Bybit coin scan:",r.reason);});
+
+const tickers=await getJSON(API+"/api/v3/ticker/24hr"),map= {
+
     }
-    if(!results.length)throw Error("Bybit: не удалось получить свечи для анализа");
-    results.forEach(x=>market[x.symbol]=x);
+    ;
+    tickers.forEach(t=>map[t.symbol]=t);
+
+updateMarketCards(map);
+
+const prior= {
+      ...market
+    }
+    ,results=[];
+
+for(let i=0;
+    i<SYMBOLS.length;
+    i+=4) {
+      const batch=SYMBOLS.slice(i,i+4).filter(s=>map[s]);
+      const done=await Promise.allSettled(batch.map(s=>scanCoin(s,map[s])));
+      done.forEach(r=> {
+        if(r.status==="fulfilled")results.push(r.value);
+        else console.warn("Скан монеты:",r.reason);
+
+      }
+      );
+
+    }
+
+if(!results.length)throw Error("Рыночные данные не получены");
+
+results.forEach(x=>market[x.symbol]=x);
     notifySignals(results,prior);
     autoOpenPaperTrades(results);
     monitorTrades(results);
-    $("connectionStatus").textContent=`● Bybit · ${SYMBOLS.length} рынков`;
+
+$("connectionStatus").textContent="● Подключено";
     $("connectionStatus").style.color="var(--green)";
-    $("coinCount").textContent=SYMBOLS.filter(s=>map[s]).length;
+
+$("coinCount").textContent=results.length;
     $("longCount").textContent=results.filter(x=>x.signal==="LONG").length;
     $("shortCount").textContent=results.filter(x=>x.signal==="SHORT").length;
     $("strongCount").textContent=results.filter(x=>x.signal!=="WAIT"&&x.score>=80).length;
     $("lastUpdate").textContent=new Date().toLocaleTimeString("ru-RU");
-    renderScanner();renderTopSignals();
+
+renderScanner();
+    renderTopSignals();
     if(market[selectedSymbol])showDetails(market[selectedSymbol]);
-  } catch(e) {
-    $("connectionStatus").textContent="● Ошибка Bybit";
+
+  }
+  catch(e) {
+    $("connectionStatus").textContent="● Ошибка данных";
     $("connectionStatus").style.color="var(--red)";
     console.error(e);
-  } finally { scanBusy=false; }
+
+  }
+  finally {
+    scanBusy=false;
+
+  }
+
 }
 
 function updateMarketCards(map) {
@@ -1144,9 +1160,34 @@ const valid=SYMBOLS.filter(s=>map[s]),up=valid.filter(s=>+map[s].priceChangePerc
 }
 
 function connectTickerStream() {
-  // Bybit public tickers are refreshed from V5 REST in refreshAll(); the selected chart
-  // uses Bybit WebSocket for live candles. No Binance streams are used.
-  tickerSocket=null;
+  try { if(tickerSocket) tickerSocket.close(); } catch {}
+  const streams=SYMBOLS.map(s=>s.toLowerCase()+"@ticker").join("/");
+  const ws=new WebSocket("wss://stream.binance.com:9443/stream?streams="+streams);
+  tickerSocket=ws;
+  ws.onopen=()=>{
+    if(tickerSocket!==ws)return;
+    $("connectionStatus").textContent="● LIVE · котировки";
+    $("connectionStatus").style.color="var(--green)";
+  };
+  ws.onmessage=e=>{
+    try {
+      const packet=JSON.parse(e.data),t=packet.data;
+      if(!t||!t.s)return;
+      const x=market[t.s];
+      if(x) { x.price=+t.c; x.change=+t.P; x.volume=+t.q; }
+      monitorTradePrice(t.s,+t.c);
+      updateLiveMarketCards();
+      if(x)renderScanner();
+      $("lastUpdate").textContent=new Date().toLocaleTimeString("ru-RU");
+    } catch(err) { console.warn("Live ticker parse:",err); }
+  };
+  ws.onerror=()=>{try{ws.close();}catch{}};
+  ws.onclose=()=>{
+    if(tickerSocket!==ws)return;
+    $("connectionStatus").textContent="● Переподключение…";
+    $("connectionStatus").style.color="var(--yellow)";
+    setTimeout(()=>{if(tickerSocket===ws)connectTickerStream();},3000);
+  };
 }
 
 function updateLiveMarketCards() {
@@ -1162,28 +1203,29 @@ function updateLiveMarketCards() {
 function connectChartStream(sym,timeframeValue) {
   const generation=++chartStreamGeneration;
   try { if(chartSocket)chartSocket.close(); } catch {}
-  const interval={"1m":"1","3m":"3","5m":"5","15m":"15","30m":"30","1h":"60","2h":"120","4h":"240","6h":"360","12h":"720","1d":"D"}[timeframeValue]||"15";
-  const ws=new WebSocket("wss://stream.bybit.com/v5/public/linear");
+  const interval=timeframeValue;
+  const ws=new WebSocket(`wss://stream.binance.com:9443/ws/${sym.toLowerCase()}@kline_${interval}`);
   chartSocket=ws;
-  ws.onopen=()=>{if(generation===chartStreamGeneration)ws.send(JSON.stringify({op:"subscribe",args:[`kline.${interval}.${sym}`]}));};
   ws.onmessage=e=>{
     if(generation!==chartStreamGeneration)return;
     try {
-      const packet=JSON.parse(e.data),rows=packet.data;
-      if(!Array.isArray(rows)||!rows.length||!candleSeries)return;
-      const k=rows[0],candle={time:Math.floor(+k.start/1000),open:+k.open,high:+k.high,low:+k.low,close:+k.close,volume:+k.volume};
+      const packet=JSON.parse(e.data),k=packet.k;
+      if(!k||!candleSeries)return;
+      const candle={time:Math.floor(k.t/1000),open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v};
       candleSeries.update(candle);
       if(chartCandles.length&&chartCandles[chartCandles.length-1].time===candle.time)chartCandles[chartCandles.length-1]=candle;
       else chartCandles.push(candle);
       const closes=chartCandles.map(c=>c.close),e20=ema(closes,20),e50=ema(closes,50);
       ema20Series.update({time:candle.time,value:e20[e20.length-1]});
       ema50Series.update({time:candle.time,value:e50[e50.length-1]});
-      const x=market[sym];if(x){x.price=candle.close;monitorTradePrice(sym,candle.close);}
-      $("chartInfo").textContent=`LIVE · Bybit · ${sym} · ${timeframeValue}`;
-    } catch(err) { console.warn("Bybit live chart:",err); }
+      $("chartInfo").textContent=`LIVE · ${sym} · ${interval}`;
+    } catch(err) { console.warn("Live chart parse:",err); }
   };
   ws.onerror=()=>{try{ws.close();}catch{}};
-  ws.onclose=()=>{if(generation!==chartStreamGeneration)return;setTimeout(()=>{if(generation===chartStreamGeneration)connectChartStream(sym,timeframeValue);},3000);};
+  ws.onclose=()=>{
+    if(generation!==chartStreamGeneration)return;
+    setTimeout(()=>{if(generation===chartStreamGeneration)connectChartStream(sym,interval);},3000);
+  };
 }
 
 function renderScanner() {
@@ -1374,11 +1416,28 @@ async function loadChart(sym) {
         price:l.price,color:l.color,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:l.title
       }
       )));
-      if(x.signal!=="WAIT")candleSeries.setMarkers([ {
-        time:cs.at(-1).time,position:x.signal==="LONG"?"belowBar":"aboveBar",color:x.signal==="LONG"?"#19c784":"#ff5364",shape:x.signal==="LONG"?"arrowUp":"arrowDown",text:x.signal+" "+x.score
-      }
-      ]);
-
+      const markers=[];
+      if(x.signal!=="WAIT")markers.push({time:cs.at(-1).time,position:x.signal==="LONG"?"belowBar":"aboveBar",color:x.signal==="LONG"?"#19c784":"#ff5364",shape:x.signal==="LONG"?"arrowUp":"arrowDown",text:"СИГНАЛ "+x.signal+" "+x.score});
+      const firstTime=cs[0]?.time,lastTime=cs.at(-1)?.time;
+      const intervalSeconds=({"1m":60,"3m":180,"5m":300,"15m":900,"30m":1800,"1h":3600,"2h":7200,"4h":14400,"6h":21600,"8h":28800,"12h":43200,"1d":86400})[timeframe]||900;
+      const candleForTime=(timestamp)=>{
+        if(!Number.isFinite(timestamp)||timestamp<firstTime||timestamp>lastTime+intervalSeconds)return null;
+        const target=Math.floor(timestamp/intervalSeconds)*intervalSeconds;
+        let lo=0,hi=cs.length-1,answer=null;
+        while(lo<=hi){const mid=(lo+hi)>>1;if(cs[mid].time<=target){answer=cs[mid];lo=mid+1;}else hi=mid-1;}
+        return answer;
+      };
+      trades.filter(t=>t.symbol===sym).forEach(t=>{
+        const opened=Date.parse(t.openedAt||"");
+        const entryCandle=candleForTime(opened/1000);
+        if(entryCandle)markers.push({time:entryCandle.time,position:t.side==="LONG"?"belowBar":"aboveBar",color:t.side==="LONG"?"#19c784":"#ff5364",shape:t.side==="LONG"?"arrowUp":"arrowDown",text:"ВХОД "+t.side+(t.auto?" AUTO":"")});
+        const closed=Date.parse(t.closedAtISO||"");
+        const exitCandle=t.status==="CLOSED"?candleForTime(closed/1000):null;
+        if(exitCandle)markers.push({time:exitCandle.time,position:t.side==="LONG"?"aboveBar":"belowBar",color:(+t.pnlDollar||0)>=0?"#19c784":"#ff5364",shape:"circle",text:"ВЫХОД "+((+t.pnlDollar||0)>=0?"+$":"-$")+Math.abs(+t.pnlDollar||0).toFixed(2)});
+      });
+      const markerByTime=new Map();
+      markers.forEach(m=>{const key=m.time,existing=markerByTime.get(key);if(existing){existing.text+=" · "+m.text;}else markerByTime.set(key,{...m});});
+      candleSeries.setMarkers([...markerByTime.values()].sort((a,b)=>a.time-b.time));
     }
     chart.timeScale().fitContent();
     $("chartInfo").textContent=`LIVE · ${sym} · ${timeframe} · ${cs.length} свечей`;
@@ -1413,7 +1472,7 @@ function calculateRisk() {
 function notifySignals(res,old) {
   res.forEach(x=> {
     const before=old[x.symbol];
-    if(before&&before.signal!==x.signal&&["LONG","SHORT"].includes(x.signal)&&x.score>=68) {
+    if(before&&before.signal!==x.signal&&["LONG","SHORT"].includes(x.signal)&&x.score>=80&&x.qualityApproved) {
       const now=new Date(),item= {
         id:Date.now()+Math.random(),symbol:x.symbol,side:x.signal,score:x.score,time:now.toISOString(),timeText:now.toLocaleString("ru-RU", {
           year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"
@@ -1535,82 +1594,88 @@ function saveTrades() {
 
 }
 
-function getPaperEquity() {
-  return PAPER_START_BALANCE+trades.reduce((sum,t)=>sum+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(t.status==="CLOSED"?(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100:0)),0);
-}
+function tradeAccount(t){return t.account==="SCALP"?"SCALP":"MAIN";}
+function accountStartBalance(account){return account==="SCALP"?scalpStartBalance:PAPER_START_BALANCE;}
+function accountTrades(account){return trades.filter(t=>tradeAccount(t)===account);}
+function getAccountEquity(account){const start=accountStartBalance(account);return start+accountTrades(account).reduce((sum,t)=>sum+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(t.status==="CLOSED"?(+t.result||0)*(+t.capitalAtEntry||start)/100:0)),0);}
+function getPaperEquity(){return getAccountEquity(activePaperAccount);}
+function setPaperAccount(account){activePaperAccount=account==="SCALP"?"SCALP":"MAIN";timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));try{localStorage.setItem(PAPER_ACCOUNT_KEY,activePaperAccount);}catch{};$("paperAccountSelect").value=activePaperAccount;renderPaperMetrics();renderJournal();refreshAll();}
+function setScalpCapital(value){const n=+value;if(!Number.isFinite(n)||n<10){alert("Минимальный стартовый капитал скальпинга — $10");$("scalpCapitalInput").value=scalpStartBalance;return;}scalpStartBalance=n;try{localStorage.setItem(SCALP_START_KEY,String(n));}catch{};renderPaperMetrics();renderJournal();}
+function setScalpFee(value){const n=+value;if(!Number.isFinite(n)||n<0||n>1){alert("Комиссия должна быть от 0 до 1% за сторону");$("scalpFeeInput").value=scalpFeePercent;return;}scalpFeePercent=n;try{localStorage.setItem(SCALP_FEE_KEY,String(n));}catch{};renderPaperMetrics();}
 function getTodayRealizedPnL() {
   const start=new Date(); start.setHours(0,0,0,0);
-  return trades.filter(t=>t.status==="CLOSED"&&t.closedAtISO&&Date.parse(t.closedAtISO)>=start.getTime())
+  return accountTrades(activePaperAccount).filter(t=>t.status==="CLOSED"&&t.closedAtISO&&Date.parse(t.closedAtISO)>=start.getTime())
     .reduce((sum,t)=>sum+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:0),0);
 }
 function getFloatingPnL() {
-  return trades.filter(t=>t.status==="OPEN").reduce((sum,t)=>{
+  return accountTrades(activePaperAccount).filter(t=>t.status==="OPEN").reduce((sum,t)=>{
     const price=+(market[t.symbol]?.price||t.entry),dir=t.side==="SHORT"?-1:1;
     if(Number.isFinite(+t.remainingQty))return sum+(price-(+t.entry||price))*dir*(+t.remainingQty||0);
     return sum+(price-(+t.entry||price))/Math.max(+t.entry||price,1)*((+t.capitalAtEntry||PAPER_START_BALANCE)/100)*(t.side==="SHORT"?-1:1);
   },0);
 }
+function getTradeFloatingPnL(t,price) {
+  const current=Number.isFinite(+price)?+price:(+t.entry||0),entry=+t.entry||current,dir=t.side==="SHORT"?-1:1;
+  const qty=Number.isFinite(+t.remainingQty)?Math.max(0,+t.remainingQty):Math.max(0,+t.quantity||0);
+  return (current-entry)*dir*qty;
+}
+function updateTradeFloatingCells(symbol,price) {
+  trades.filter(t=>t.status==="OPEN"&&t.symbol===symbol).forEach(t=>{
+    const cell=$("floating-"+t.id);if(!cell)return;
+    const value=getTradeFloatingPnL(t,price);
+    cell.textContent=(value>=0?"+$":"-$")+number(Math.abs(value),2);
+    cell.className=value>0?"green":value<0?"red":"muted";
+  });
+}
+
 function renderPaperMetrics() {
-  const equity=getPaperEquity(),floating=getFloatingPnL(),today=getTodayRealizedPnL(),limit=PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100;
+  const equity=getPaperEquity(),floating=getFloatingPnL(),today=getTodayRealizedPnL(),limit=accountStartBalance(activePaperAccount)*PAPER_DAILY_LOSS_LIMIT/100;
+  const scalpEquity=getAccountEquity("SCALP"),scalpPnL=scalpEquity-scalpStartBalance;
+  if($("scalpBalance"))$("scalpBalance").textContent="$"+number(scalpEquity,2);
+  if($("scalpPnL")){$("scalpPnL").textContent=(scalpPnL>=0?"+$":"-$")+number(Math.abs(scalpPnL),2);$("scalpPnL").className="metric-value "+(scalpPnL>=0?"green":"red");}
+  if($("scalpCapitalInput"))$("scalpCapitalInput").value=scalpStartBalance;
+  if($("scalpFeeInput"))$("scalpFeeInput").value=scalpFeePercent;
+  if($("paperAccountSelect"))$("paperAccountSelect").value=activePaperAccount;
   if($("paperBalance"))$("paperBalance").textContent="$"+number(equity,2);
   if($("paperFloating")){$("paperFloating").textContent=(floating>=0?"+$":"-$")+number(Math.abs(floating),2);$("paperFloating").className="metric-value "+(floating>=0?"green":"red");}
   if($("paperToday")){$("paperToday").textContent=(today>=0?"+$":"-$")+number(Math.abs(today),2);$("paperToday").className="metric-value "+(today>=0?"green":"red");}
   if($("paperDailyLimit"))$("paperDailyLimit").textContent="$"+number(limit,2);
 }
 
-function getPaperExecution(x,entry) {
-  const signalSide=x.signal;
-  const side=INVERT_PAPER_TRADES?(signalSide==="LONG"?"SHORT":"LONG"):signalSide;
-  const originalEntry=+x.entry||entry,shift=entry-originalEntry;
-  const rawStop=(+x.stop||entry)-shift;
-  const rawTp1=(+x.tp1||entry)-shift,rawTp2=(+x.tp2||entry)-shift,rawTp3=(+x.tp3||entry)-shift;
-  if(!INVERT_PAPER_TRADES)return {side,stop:rawStop,tp1:rawTp1,tp2:rawTp2,tp3:rawTp3};
-  // Preserve the original signal's risk/reward distances, but orient all levels for the opposite side.
-  const stopDistance=Math.abs(entry-rawStop);
-  const tp1Distance=Math.abs(rawTp1-entry),tp2Distance=Math.abs(rawTp2-entry),tp3Distance=Math.abs(rawTp3-entry);
-  return {
-    side,
-    stop:side==="SHORT"?entry+stopDistance:entry-stopDistance,
-    tp1:side==="SHORT"?entry-tp1Distance:entry+tp1Distance,
-    tp2:side==="SHORT"?entry-tp2Distance:entry+tp2Distance,
-    tp3:side==="SHORT"?entry-tp3Distance:entry+tp3Distance
-  };
-}
-
 function autoOpenPaperTrades(results) {
   let stateChanged=false,opened=0;
   const nowDate=new Date(),todayKey=nowDate.getFullYear()+"-"+String(nowDate.getMonth()+1).padStart(2,"0")+"-"+String(nowDate.getDate()).padStart(2,"0");
   try{if(localStorage.getItem("TS17_AUTO_SIGNAL_DAY")!==todayKey){autoSignalState={};localStorage.setItem("TS17_AUTO_SIGNAL_DAY",todayKey);stateChanged=true;}}catch{}
-  if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)) { renderPaperMetrics(); return; }
+  if(getTodayRealizedPnL()<=-(accountStartBalance(activePaperAccount)*PAPER_DAILY_LOSS_LIMIT/100)) { renderPaperMetrics(); return; }
   for(const x of results) {
-    const signalSide=["LONG","SHORT"].includes(x.signal)&&x.score>=68?x.signal:"WAIT";
-    const previous=autoSignalState[x.symbol]||"";
-    // Track the original signal to avoid repeatedly opening on the same signal; execute the opposite side.
-    if(signalSide==="WAIT") { if(previous!=="WAIT") { autoSignalState[x.symbol]="WAIT"; stateChanged=true; } continue; }
-    if(previous===signalSide)continue;
-    if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { autoSignalState[x.symbol]=signalSide; stateChanged=true; continue; }
-    if(trades.filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN)continue;
-    const entry=+x.price||+x.entry,execution=getPaperExecution(x,entry),side=execution.side;
-    const {stop,tp1,tp2,tp3}=execution;
+    const side=["LONG","SHORT"].includes(x.signal)&&x.score>=80&&x.qualityApproved?x.signal:"WAIT";
+    const signalKey=activePaperAccount+":"+x.symbol,previous=autoSignalState[signalKey]||"";
+    // Record WAIT so a later fresh signal can trigger again. Repeated scans of the same side do not duplicate trades.
+    if(side==="WAIT") { if(previous!=="WAIT") { autoSignalState[signalKey]="WAIT"; stateChanged=true; } continue; }
+    if(previous===side)continue;
+    if(trades.some(t=>tradeAccount(t)===activePaperAccount&&t.symbol===x.symbol&&t.status==="OPEN")) { autoSignalState[signalKey]=side; stateChanged=true; continue; }
+    if(accountTrades(activePaperAccount).filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN)continue;
+    const originalEntry=+x.entry||+x.price,entry=+x.price||originalEntry,shift=entry-originalEntry;
+    const stop=(+x.stop||entry)-shift,tp1=(+x.tp1||entry)-shift,tp2=(+x.tp2||entry)-shift,tp3=(+x.tp3||entry)-shift;
     const distance=Math.abs(entry-stop); if(!distance||!Number.isFinite(distance))continue;
     const equity=Math.max(0,getPaperEquity()),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=riskCash/distance;
     const now=new Date();
-    trades.push({id:Date.now()+Math.floor(Math.random()*1000),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,signalSide,inverted:INVERT_PAPER_TRADES,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"EMA + RSI + MACD",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
-    autoSignalState[x.symbol]=signalSide; stateChanged=true; opened++;
+    trades.push({id:Date.now()+Math.floor(Math.random()*1000),account:activePaperAccount,date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:activePaperAccount==="SCALP"?-(entry*quantity*scalpFeePercent/100):0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"EMA + RSI + MACD",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
+    autoSignalState[signalKey]=side; stateChanged=true; opened++;
   }
   if(stateChanged)try{localStorage.setItem("TS17_AUTO_SIGNAL_STATE",JSON.stringify(autoSignalState));}catch{}
   if(opened){saveTrades();renderJournal();}
 }
 
 function addTrade() {
-  if(trades.filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN){alert("Достигнут лимит открытых виртуальных позиций: "+PAPER_MAX_OPEN);return;}
-  if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)){alert("Достигнут дневной лимит убытка. Новые сделки остановлены до завтра.");return;}
+  if(accountTrades(activePaperAccount).filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN){alert("Достигнут лимит открытых виртуальных позиций: "+PAPER_MAX_OPEN);return;}
+  if(getTodayRealizedPnL()<=-(accountStartBalance(activePaperAccount)*PAPER_DAILY_LOSS_LIMIT/100)){alert("Достигнут дневной лимит убытка. Новые сделки остановлены до завтра.");return;}
   const x=market[selectedSymbol];
-  if(!x||x.signal==="WAIT") { alert("Выберите монету с сигналом LONG или SHORT."); return; }
-  if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { alert("По этой монете уже есть открытая сделка."); return; }
-  const now=new Date(),entry=+x.price||+x.entry,execution=getPaperExecution(x,entry),{side,stop,tp1,tp2,tp3}=execution;
+  if(!x||x.signal==="WAIT"||!x.qualityApproved) { alert("Выберите монету с подтверждённым сигналом (сила ≥80, тренды 1H/4H, RSI, объём, MACD и свеча)."); return; }
+  if(trades.some(t=>tradeAccount(t)===activePaperAccount&&t.symbol===x.symbol&&t.status==="OPEN")) { alert("На выбранном счёте по этой монете уже есть открытая сделка."); return; }
+  const now=new Date(),entry=+x.price||+x.entry,shift=entry-(+x.entry||entry),stop=(+x.stop||entry)-shift,tp1=(+x.tp1||entry)-shift,tp2=(+x.tp2||entry)-shift,tp3=(+x.tp3||entry)-shift;
   const equity=Math.max(0,getPaperEquity()),distance=Math.abs(entry-stop),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=distance?riskCash/distance:0;
-  trades.push({id:Date.now(),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,signalSide:x.signal,inverted:INVERT_PAPER_TRADES,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:false,strategy:"Manual",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
+  trades.push({id:Date.now(),account:activePaperAccount,date:now.toLocaleString("ru-RU"),symbol:x.symbol,side:x.signal,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:activePaperAccount==="SCALP"?-(entry*quantity*scalpFeePercent/100):0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:false,strategy:"Manual",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
   saveTrades(); renderJournal(); alert("Виртуальная сделка добавлена в журнал.");
 }
 
@@ -1618,7 +1683,7 @@ function realizePaper(t,price,qty) {
   const amount=Math.min(Math.max(0,+t.remainingQty||0),Math.max(0,qty));
   if(!amount)return;
   const dir=t.side==="SHORT"?-1:1;
-  t.pnlDollar=(+t.pnlDollar||0)+(price-t.entry)*dir*amount;
+  t.pnlDollar=(+t.pnlDollar||0)+(price-t.entry)*dir*amount-(tradeAccount(t)==="SCALP"?price*amount*scalpFeePercent/100:0);
   t.remainingQty=Math.max(0,(+t.remainingQty||0)-amount);
 }
 
@@ -1647,6 +1712,7 @@ function monitorTradePrice(symbol,price) {
     if(reached(t.tp3)&&!t.tp3Hit){realizePaper(t,+t.tp3,t.remainingQty);t.tp3Hit=true;finishTrade(t,+t.tp3,"TP3");changed=true;return;}
     if(t.status==="OPEN"&&stopped()){finishTrade(t,t.stop,t.tp1Hit?"BE / STOP LOSS":"STOP LOSS");changed=true;}
   });
+  updateTradeFloatingCells(symbol,price);
   if(changed){saveTrades();renderJournal();}
   else renderPaperMetrics();
 }
@@ -1684,49 +1750,30 @@ function clearJournal() {
 
 }
 
-function isInvertedPosition(t) {
-  if(t.inverted===true)return true;
-  if(t.signalSide&&["LONG","SHORT"].includes(t.signalSide))return t.side!==t.signalSide;
-  // Older auto-opened trades in the previous inverted build did not save signalSide.
-  return t.auto===true;
-}
-
-function setJournalTab(tab) {
-  activeJournalTab=tab==="inverted"?"inverted":"all";
-  renderJournal();
-}
-
 function renderJournal() {
-  const closed=trades.filter(t=>t.status==="CLOSED"),wins=closed.filter(t=>+t.result>0),loss=closed.filter(t=>+t.result<0),wr=closed.length?wins.length/closed.length*100:0,gp=wins.reduce((a,t)=>a+ +t.result,0),gl=Math.abs(loss.reduce((a,t)=>a+ +t.result,0));
-  $("totalTrades").textContent=trades.length;
+  const activeTrades=accountTrades(activePaperAccount),closed=activeTrades.filter(t=>t.status==="CLOSED"),wins=closed.filter(t=>+t.result>0),loss=closed.filter(t=>+t.result<0),wr=closed.length?wins.length/closed.length*100:0,gp=wins.reduce((a,t)=>a+ +t.result,0),gl=Math.abs(loss.reduce((a,t)=>a+ +t.result,0));
+  $("totalTrades").textContent=activeTrades.length;
   $("winTrades").textContent=wins.length;
   $("lossTrades").textContent=loss.length;
   $("winRate").textContent=number(wr,1)+"%";
   $("profitFactor").textContent=gl?number(gp/gl,2):gp>0?"∞":"—";
   const rValues=closed.filter(t=>+t.riskCash>0&&Number.isFinite(+t.pnlDollar)).map(t=>+t.pnlDollar/+t.riskCash);
   $("averageR").textContent=rValues.length?number(rValues.reduce((a,b)=>a+b,0)/rValues.length,2)+"R":"—";
-  let curve=PAPER_START_BALANCE,peak=curve,maxDD=0;
-  closed.slice().sort((a,b)=>a.id-b.id).forEach(t=>{curve+=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100;peak=Math.max(peak,curve);if(peak>0)maxDD=Math.max(maxDD,(peak-curve)/peak*100);});
+  let curve=accountStartBalance(activePaperAccount),peak=curve,maxDD=0;
+  closed.slice().sort((a,b)=>a.id-b.id).forEach(t=>{curve+=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||accountStartBalance(activePaperAccount))/100;peak=Math.max(peak,curve);if(peak>0)maxDD=Math.max(maxDD,(peak-curve)/peak*100);});
   $("maxDrawdown").textContent=number(maxDD,2)+"%";
   const groups={};
   closed.forEach(t=>{const key=t.strategy||"Legacy / manual";(groups[key]||(groups[key]=[])).push(t);});
   const groupRows=Object.entries(groups).map(([name,items])=>{const positive=items.filter(t=>+t.result>0),negative=items.filter(t=>+t.result<0),profit=items.reduce((a,t)=>a+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100),0),grossWin=positive.reduce((a,t)=>a+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100),0),grossLoss=Math.abs(negative.reduce((a,t)=>a+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100),0));return `<tr><td>${name}</td><td>${items.length}</td><td>${number(positive.length/items.length*100,1)}%</td><td class="${profit>=0?"green":"red"}">${profit>=0?"+":""}${number(profit,2)}</td><td>${grossLoss?number(grossWin/grossLoss,2):grossWin>0?"∞":"—"}</td></tr>`;});
   $("strategyStatsBody").innerHTML=groupRows.length?groupRows.join(""):'<tr><td colspan="5" class="muted">Пока нет закрытых сделок</td></tr>';
 
-const invertedTrades=trades.filter(isInvertedPosition);
-  const visibleTrades=activeJournalTab==="inverted"?invertedTrades:trades;
-  if($("allPositionsCount"))$("allPositionsCount").textContent=trades.length;
-  if($("invertedPositionsCount"))$("invertedPositionsCount").textContent=invertedTrades.length;
-  if($("journalAllTab"))$("journalAllTab").classList.toggle("active",activeJournalTab==="all");
-  if($("journalInvertedTab"))$("journalInvertedTab").classList.toggle("active",activeJournalTab==="inverted");
-  if($("journalTabDescription"))$("journalTabDescription").textContent=activeJournalTab==="inverted"
-    ?"Позиции, открытые в противоположную сторону исходного сигнала LONG/SHORT."
-    :"Показываются все виртуальные позиции, включая инвертированные.";
-  $("journalBody").innerHTML=visibleTrades.length?visibleTrades.slice().reverse().map(t=> {
+$("journalBody").innerHTML=trades.length?trades.slice().reverse().map(t=> {
     const r=+t.result||0,cls=r>0?"green":r<0?"red":"muted",status=t.status==="OPEN"?`OPEN${t.auto?" · AUTO":""} · ${t.tp1Hit?"TP1 ✓ · SL BE":"TP1 ○"} · ${t.tp2Hit?"TP2 ✓ · трейлинг":"TP2 ○"}`:`CLOSED · ${t.closeReason||""}`;
-    const inversionLabel=isInvertedPosition(t)?" · INV":"";
-    return `<tr><td>${t.date||"—"}</td><td>${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}${inversionLabel}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
-  }).join(""):'<tr><td colspan="8" class="muted">'+(activeJournalTab==="inverted"?"Инверторных позиций пока нет":"Сделок пока нет")+'</td></tr>';
+    const floating=t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,floatClass=floating>0?"green":floating<0?"red":"muted";
+    return `<tr><td>${t.date||"—"}</td><td>${tradeAccount(t)==="SCALP"?"⚡ SCALP":"MAIN"} · ${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td id="floating-${t.id}" class="${floatClass}">${t.status==="OPEN"?(floating>=0?"+$":"-$")+number(Math.abs(floating),2):"—"}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
+
+  }
+  ).join(""):'<tr><td colspan="9" class="muted">Сделок пока нет</td></tr>';
   renderPaperMetrics();
   renderBalanceChart();
 
@@ -1769,10 +1816,10 @@ function renderBalanceChart() {
     color:"#19c784",lineWidth:2
   }
   );
-  let balance=PAPER_START_BALANCE;
-  const closed=trades.filter(t=>t.status==="CLOSED").slice().sort((a,b)=>a.id-b.id),base=Math.floor(Date.now()/1000)-Math.max(closed.length,1)*3600,data=[{time:base,value:balance}];
+  let balance=accountStartBalance(activePaperAccount);
+  const closed=accountTrades(activePaperAccount).filter(t=>t.status==="CLOSED").slice().sort((a,b)=>a.id-b.id),base=Math.floor(Date.now()/1000)-Math.max(closed.length,1)*3600,data=[{time:base,value:balance}];
   closed.forEach((t,i)=> {
-    const pnl=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100;
+    const pnl=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||accountStartBalance(activePaperAccount))/100;
     balance+=pnl;
     data.push({time:base+(i+1)*3600,value:balance});
   });
@@ -1795,13 +1842,13 @@ function exportCSV() {
     return;
 
   }
-  const rows=[["Дата","Монета","Сторона","Стратегия","Вход","SL","TP1","TP2","TP3","Статус","PnL $","Результат %","Причина"],...trades.map(t=>[t.date,t.symbol,t.side,t.strategy||"Legacy",t.entry,t.stop,t.tp1,t.tp2,t.tp3,t.status,t.pnlDollar,t.result,t.closeReason||""])],csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="trading-signals-journal.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  const rows=[["Дата","Счёт","Монета","Сторона","Стратегия","Вход","SL","TP1","TP2","TP3","Статус","PnL $","Плавающий PnL $","Результат %","Причина"],...trades.map(t=>[t.date,tradeAccount(t),t.symbol,t.side,t.strategy||"Legacy",t.entry,t.stop,t.tp1,t.tp2,t.tp3,t.status,t.pnlDollar,t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,t.result,t.closeReason||""])],csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="trading-signals-journal.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function loadVisitorCount(){try{const r=await fetch("https://api.counterapi.dev/v1/youtinagers09/trading-signals-web/up",{cache:"no-store"});if(!r.ok)throw Error("Counter HTTP "+r.status);const d=await r.json();$("visitorCount").textContent=Number(d.count??d.value).toLocaleString("ru-RU");}catch{$("visitorCount").textContent="недоступен";}}
 function copyWallet(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(WALLET).then(()=>alert("Адрес скопирован")).catch(()=>prompt("Скопируйте кошелёк:",WALLET));else prompt("Скопируйте кошелёк:",WALLET);}
 function openTronscan(){window.open("https://tronscan.org/#/address/"+WALLET,"_blank","noopener");}
 function showSupport(){$("supportModal").style.display="flex";}function hideSupport(){$("supportModal").style.display="none";}
 $("soundButton").textContent=soundEnabled?"🔔 Звук вкл.":"🔕 Звук выкл.";
-initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);refreshAll();setInterval(refreshAll,180000);
+initChart();loadVisitorCount();renderNotificationCount();$("paperAccountSelect").value=activePaperAccount;$("scalpCapitalInput").value=scalpStartBalance;$("scalpFeeInput").value=scalpFeePercent;timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);refreshAll();setInterval(refreshAll,180000);
 </script>
   
 <!-- РЕЙТИНГ СТРАТЕГИЙ -->
@@ -1891,7 +1938,8 @@ initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderP
       window.closedPositions,
       window.tradeHistory,
       window.tradesHistory,
-      window.trades
+      window.trades,
+      typeof trades !== "undefined" ? trades : null
     ];
 
     for (const arr of possibleArrays) {

@@ -315,6 +315,150 @@ h1 {
   font-size:17px}
 }
 </style>
+  
+<style>
+/* Рейтинг стратегий */
+.strategy-rating {
+  max-width: 1200px;
+  margin: 30px auto;
+  padding: 22px;
+  background: #0b0b12;
+  border: 1px solid rgba(157, 78, 221, 0.25);
+  border-radius: 16px;
+  color: #e5e5ee;
+  font-family: inherit;
+}
+
+.strategy-rating h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.rating-subtitle {
+  margin: 0 0 20px;
+  color: #9292a5;
+  font-size: 13px;
+}
+
+.rating-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.rating-filters select {
+  min-width: 150px;
+  padding: 10px 12px;
+  background: #15151f;
+  color: #e5e5ee;
+  border: 1px solid #30303e;
+  border-radius: 8px;
+  outline: none;
+}
+
+.rating-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.rating-card {
+  padding: 16px;
+  background: #12121b;
+  border: 1px solid #252532;
+  border-radius: 12px;
+}
+
+.rating-card span {
+  display: block;
+  margin-bottom: 8px;
+  color: #9292a5;
+  font-size: 12px;
+}
+
+.rating-card strong {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.rating-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.rating-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.rating-table th {
+  padding: 13px 10px;
+  text-align: left;
+  color: #9292a5;
+  font-weight: 500;
+  border-bottom: 1px solid #292936;
+  white-space: nowrap;
+}
+
+.rating-table td {
+  padding: 14px 10px;
+  border-bottom: 1px solid #20202b;
+  white-space: nowrap;
+}
+
+.rating-table tbody tr:hover {
+  background: rgba(157, 78, 221, 0.06);
+}
+
+.rating-empty {
+  padding: 25px !important;
+  text-align: center;
+  color: #858598;
+}
+
+.rating-positive {
+  color: #39d98a;
+}
+
+.rating-negative {
+  color: #ff657a;
+}
+
+.rating-disclaimer {
+  margin: 16px 0 0;
+  color: #777789;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .strategy-rating {
+    margin: 20px 10px;
+    padding: 15px;
+  }
+
+  .rating-summary {
+    gap: 8px;
+  }
+
+  .rating-card {
+    padding: 12px 9px;
+  }
+
+  .rating-card strong {
+    font-size: 17px;
+  }
+
+  .rating-card span {
+    font-size: 10px;
+  }
+}
+</style>
 </head>
 <body>
 <header>
@@ -1634,6 +1778,438 @@ function openTronscan(){window.open("https://tronscan.org/#/address/"+WALLET,"_b
 function showSupport(){$("supportModal").style.display="flex";}function hideSupport(){$("supportModal").style.display="none";}
 $("soundButton").textContent=soundEnabled?"🔔 Звук вкл.":"🔕 Звук выкл.";
 initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);refreshAll();setInterval(refreshAll,180000);
+</script>
+  
+<!-- РЕЙТИНГ СТРАТЕГИЙ -->
+<section id="strategy-rating" class="strategy-rating">
+  <h2>Рейтинг стратегий</h2>
+  <p class="rating-subtitle">
+    Сравнение торговых стратегий по результатам закрытых сделок
+  </p>
+
+  <div class="rating-filters">
+    <select id="ratingCoin">
+      <option value="ALL">Все монеты</option>
+    </select>
+
+    <select id="ratingTimeframe">
+      <option value="ALL">Все таймфреймы</option>
+    </select>
+  </div>
+
+  <div class="rating-summary">
+    <div class="rating-card">
+      <span>Стратегий</span>
+      <strong id="ratingStrategiesCount">0</strong>
+    </div>
+
+    <div class="rating-card">
+      <span>Лучший Profit Factor</span>
+      <strong id="ratingBestPF">—</strong>
+    </div>
+
+    <div class="rating-card">
+      <span>Средний Win Rate</span>
+      <strong id="ratingAverageWinRate">—</strong>
+    </div>
+  </div>
+
+  <div class="rating-table-wrap">
+    <table class="rating-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Стратегия</th>
+          <th>Сделки</th>
+          <th>Win Rate</th>
+          <th>Profit Factor</th>
+          <th>Доход</th>
+          <th>Просадка</th>
+        </tr>
+      </thead>
+      <tbody id="strategyRatingBody">
+        <tr>
+          <td colspan="7" class="rating-empty">
+            Ожидание статистики сделок
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="rating-disclaimer">
+    Рейтинг рассчитывается по закрытым сделкам.
+    Прошлые результаты не гарантируют будущую прибыль.
+  </p>
+</section>
+<!-- /РЕЙТИНГ СТРАТЕГИЙ -->
+  
+<script>
+(function () {
+  "use strict";
+
+  const body = document.getElementById("strategyRatingBody");
+  if (!body) return;
+
+  const coinFilter = document.getElementById("ratingCoin");
+  const timeframeFilter = document.getElementById("ratingTimeframe");
+
+  /*
+   * ВАЖНО:
+   * Здесь подключается массив закрытых сделок сайта.
+   * Скрипт проверяет несколько распространённых названий.
+   * Если в твоём сайте массив называется иначе,
+   * его имя нужно указать здесь.
+   */
+  function getClosedTrades() {
+    const possibleArrays = [
+      window.closedTrades,
+      window.closedPositions,
+      window.tradeHistory,
+      window.tradesHistory,
+      window.trades
+    ];
+
+    for (const arr of possibleArrays) {
+      if (Array.isArray(arr)) {
+        return arr.filter(isClosedTrade);
+      }
+    }
+
+    return [];
+  }
+
+  function isClosedTrade(trade) {
+    if (!trade || typeof trade !== "object") return false;
+
+    const status = String(
+      trade.status || trade.state || trade.result || ""
+    ).toLowerCase();
+
+    if (
+      status.includes("open") ||
+      status.includes("актив") ||
+      status.includes("открыт")
+    ) {
+      return false;
+    }
+
+    if (
+      status.includes("closed") ||
+      status.includes("close") ||
+      status.includes("закрыт") ||
+      status.includes("закры")
+    ) {
+      return true;
+    }
+
+    return (
+      trade.closed === true ||
+      trade.isClosed === true ||
+      trade.closeTime != null ||
+      trade.closedAt != null ||
+      trade.exitTime != null
+    );
+  }
+
+  function getNumber(obj, keys) {
+    for (const key of keys) {
+      const value = obj[key];
+
+      if (value !== undefined && value !== null && value !== "") {
+        const number = Number(value);
+        if (Number.isFinite(number)) return number;
+      }
+    }
+
+    return 0;
+  }
+
+  function normalizeTrade(trade) {
+    const strategy =
+      trade.strategyName ||
+      trade.strategy ||
+      trade.strategyId ||
+      trade.setup ||
+      "Основная стратегия";
+
+    const coin =
+      trade.coin ||
+      trade.symbol ||
+      trade.pair ||
+      "Неизвестно";
+
+    const timeframe =
+      trade.timeframe ||
+      trade.interval ||
+      trade.tf ||
+      "Неизвестно";
+
+    /*
+     * PnL должен быть итоговым результатом сделки
+     * в валюте счёта, после комиссий, если сайт
+     * уже рассчитывает комиссии.
+     */
+    const pnl = getNumber(trade, [
+      "netPnl",
+      "netProfit",
+      "realizedPnl",
+      "realizedProfit",
+      "pnl",
+      "profit",
+      "profitUsd",
+      "resultUsd"
+    ]);
+
+    const fees = getNumber(trade, [
+      "fees",
+      "commission",
+      "totalFees"
+    ]);
+
+    const pnlIncludesFees =
+      trade.netPnl !== undefined ||
+      trade.netProfit !== undefined ||
+      trade.realizedPnl !== undefined ||
+      trade.realizedProfit !== undefined;
+
+    return {
+      strategy: String(strategy),
+      coin: String(coin).toUpperCase(),
+      timeframe: String(timeframe),
+      pnl: pnlIncludesFees ? pnl : pnl - fees
+    };
+  }
+
+  function calculateStats(trades) {
+    const wins = trades.filter(t => t.pnl > 0);
+    const losses = trades.filter(t => t.pnl < 0);
+
+    const grossProfit = wins.reduce(
+      (sum, t) => sum + t.pnl, 0
+    );
+
+    const grossLoss = Math.abs(
+      losses.reduce((sum, t) => sum + t.pnl, 0)
+    );
+
+    const netProfit = trades.reduce(
+      (sum, t) => sum + t.pnl, 0
+    );
+
+    const winRate = trades.length
+      ? wins.length / trades.length * 100
+      : 0;
+
+    const profitFactor = grossLoss > 0
+      ? grossProfit / grossLoss
+      : grossProfit > 0
+        ? Infinity
+        : 0;
+
+    const averageWin = wins.length
+      ? grossProfit / wins.length
+      : 0;
+
+    const averageLoss = losses.length
+      ? grossLoss / losses.length
+      : 0;
+
+    /*
+     * Просадка рассчитывается по накопленному PnL
+     * закрытых сделок, а не по внутрисделочному
+     * движению цены.
+     */
+    let equity = 0;
+    let peak = 0;
+    let maxDrawdown = 0;
+
+    trades.forEach(t => {
+      equity += t.pnl;
+      peak = Math.max(peak, equity);
+
+      const drawdown = peak - equity;
+      maxDrawdown = Math.max(maxDrawdown, drawdown);
+    });
+
+    return {
+      count: trades.length,
+      wins: wins.length,
+      losses: losses.length,
+      winRate,
+      profitFactor,
+      netProfit,
+      grossProfit,
+      grossLoss,
+      averageWin,
+      averageLoss,
+      maxDrawdown
+    };
+  }
+
+  function money(value) {
+    return value.toLocaleString("ru-RU", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }) + " $";
+  }
+
+  function pfText(value) {
+    if (value === Infinity) return "∞";
+    return value.toFixed(2);
+  }
+
+  function addFilterOptions(trades, select, key) {
+    const currentValue = select.value;
+
+    const values = [...new Set(
+      trades.map(t => t[key]).filter(Boolean)
+    )].sort();
+
+    const firstOption = select.options[0];
+    select.innerHTML = "";
+    select.appendChild(firstOption);
+
+    values.forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      select.appendChild(option);
+    });
+
+    if (values.includes(currentValue)) {
+      select.value = currentValue;
+    }
+  }
+
+  function renderRating() {
+    const rawTrades = getClosedTrades();
+    const trades = rawTrades.map(normalizeTrade);
+
+    addFilterOptions(trades, coinFilter, "coin");
+    addFilterOptions(trades, timeframeFilter, "timeframe");
+
+    const selectedCoin = coinFilter.value;
+    const selectedTimeframe = timeframeFilter.value;
+
+    const filteredTrades = trades.filter(t => {
+      return (
+        (selectedCoin === "ALL" || t.coin === selectedCoin) &&
+        (selectedTimeframe === "ALL" ||
+          t.timeframe === selectedTimeframe)
+      );
+    });
+
+    const groups = {};
+
+    filteredTrades.forEach(trade => {
+      const key = trade.strategy;
+
+      if (!groups[key]) {
+        groups[key] = [];
+      }
+
+      groups[key].push(trade);
+    });
+
+    const strategies = Object.entries(groups)
+      .map(([name, list]) => ({
+        name,
+        stats: calculateStats(list)
+      }))
+      .filter(item => item.stats.count >= 5)
+      .sort((a, b) => {
+        return b.stats.profitFactor - a.stats.profitFactor;
+      });
+
+    document.getElementById(
+      "ratingStrategiesCount"
+      ).textContent = strategies.length;
+
+    const bestPF = strategies.length
+      ? strategies[0].stats.profitFactor
+      : null;
+
+    document.getElementById("ratingBestPF").textContent =
+      bestPF === null ? "—" : pfText(bestPF);
+
+    const totalWinRate = strategies.length
+      ? strategies.reduce(
+          (sum, item) => sum + item.stats.winRate, 0
+        ) / strategies.length
+      : null;
+
+    document.getElementById(
+      "ratingAverageWinRate"
+    ).textContent = totalWinRate === null
+      ? "—"
+      : totalWinRate.toFixed(1) + "%";
+
+    body.innerHTML = "";
+
+    if (!strategies.length) {
+      body.innerHTML = `
+        <tr>
+          <td colspan="7" class="rating-empty">
+            Пока недостаточно закрытых сделок.
+            Для рейтинга нужно минимум 5 сделок
+            на каждую стратегию.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    strategies.forEach((item, index) => {
+      const s = item.stats;
+      const row = document.createElement("tr");
+
+      const profitClass = s.netProfit >= 0
+        ? "rating-positive"
+        : "rating-negative";
+
+      row.innerHTML = `
+        <td>${index + 1}</td>
+        <td>${escapeHtml(item.name)}</td>
+        <td>${s.count}</td>
+        <td>${s.winRate.toFixed(1)}%</td>
+        <td>${pfText(s.profitFactor)}</td>
+        <td class="${profitClass}">
+          ${money(s.netProfit)}
+        </td>
+        <td class="rating-negative">
+          ${money(s.maxDrawdown)}
+        </td>
+      `;
+
+      body.appendChild(row);
+    });
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (char) {
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[char];
+    });
+  }
+
+  coinFilter.addEventListener("change", renderRating);
+  timeframeFilter.addEventListener("change", renderRating);
+
+  renderRating();
+
+  /*
+   * Обновление рейтинга раз в 5 секунд.
+   * Не открывает реальные сделки и не обращается
+   * к аккаунту биржи.
+   */
+  setInterval(renderRating, 5000);
+})();
 </script>
 </body>
 </html>

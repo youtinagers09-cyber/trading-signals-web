@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trading Signals Web 1.9 · Paper Trading</title>
+<title>Trading Signals Web 2.0 · Separate Scalp Account</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -462,7 +462,7 @@ h1 {
 </head>
 <body>
 <header>
-<h1>📊 TRADING SIGNALS <span class="blue">1.9</span>
+<h1>📊 TRADING SIGNALS <span class="blue">2.0</span>
 </h1>
 <div class="header-right">
 <span class="status" id="connectionStatus">● Подключение…</span>
@@ -566,6 +566,9 @@ h1 {
 <section class="panel">
 <h2 id="chartTitle">График BTCUSDT</h2>
 <div class="toolbar">
+<button onclick="setTimeframe('1m',this)">1м</button>
+<button onclick="setTimeframe('3m',this)">3м</button>
+<button onclick="setTimeframe('5m',this)">5м</button>
 <button class="active" onclick="setTimeframe('15m',this)">15м</button>
 <button onclick="setTimeframe('1h',this)">1ч</button>
 <button onclick="setTimeframe('4h',this)">4ч</button>
@@ -678,14 +681,22 @@ h1 {
 </div>
 <section class="panel">
 <h2>📒 Виртуальный терминал и журнал</h2>
+<div class="form-row">
+<label>Счёт для новых сделок:</label>
+<select id="paperAccountSelect" onchange="setPaperAccount(this.value)"><option value="MAIN">Основной</option><option value="SCALP">Скальпинг</option></select>
+<label>Стартовый капитал скальпинга $:</label>
+<input id="scalpCapitalInput" type="number" min="10" step="50" value="1000" onchange="setScalpCapital(this.value)"><label>Комиссия скальпинга % за сторону:</label><input id="scalpFeeInput" type="number" min="0" max="1" step="0.01" value="0.04" onchange="setScalpFee(this.value)">
+</div>
 <div class="grid" style="margin-bottom:12px">
 <div class="metric"><div class="metric-label">Виртуальный баланс</div><div class="metric-value" id="paperBalance">$1,000.00</div></div>
 <div class="metric"><div class="metric-label">Плавающий PnL</div><div class="metric-value" id="paperFloating">$0.00</div></div>
 <div class="metric"><div class="metric-label">Результат сегодня</div><div class="metric-value" id="paperToday">$0.00</div></div>
 <div class="metric"><div class="metric-label">Дневной лимит</div><div class="metric-value" id="paperDailyLimit">$30.00</div></div>
+<div class="metric"><div class="metric-label">Отдельный баланс скальпинга</div><div class="metric-value" id="scalpBalance">$1,000.00</div></div>
+<div class="metric"><div class="metric-label">PnL скальпинг-счёта</div><div class="metric-value" id="scalpPnL">$0.00</div></div>
 </div>
 <div class="form-row">
-<button class="action-button" onclick="addTrade()">＋ Добавить вручную</button><span class="small green">● Автосделки · риск 1% · максимум 5 позиций · лимит убытка 3%/день</span>
+<button class="action-button" onclick="addTrade()">＋ Добавить вручную</button><span class="small green">● Автовход на выбранный счёт · риск 1% · лимит 5 позиций на счёт · дневной стоп 3%</span>
 <button onclick="exportCSV()">Экспорт CSV</button>
 <button onclick="clearJournal()">Очистить</button>
 </div>
@@ -785,7 +796,7 @@ h1 {
 <button onclick="hideSupport()">Закрыть</button>
 </div>
 </div>
-<div class="panel muted small">Trading Signals Web 1.9 · Paper Trading · Binance WebSocket. Сигналы информационные, не гарантируют прибыль. Автовход только при силе ≥80 и подтверждении трендов 1H/4H, RSI, объёма, MACD и свечи. Реальные ордера не выставляются.</div>
+<div class="panel muted small">Trading Signals Web 2.0 · Main + Scalp Paper Accounts · Binance WebSocket. Сигналы информационные, не гарантируют прибыль. Автовход только при силе ≥80 и подтверждении трендов 1H/4H, RSI, объёма, MACD и свечи. Реальные ордера не выставляются.</div>
 </main>
 <script>
 "use strict";
@@ -816,6 +827,9 @@ catch {
 }
 let toastTimer=null;
 const PAPER_START_BALANCE=1000, PAPER_RISK_PERCENT=1, PAPER_MAX_OPEN=5, PAPER_DAILY_LOSS_LIMIT=3, PAPER_TRAIL_PERCENT=0.75;
+const SCALP_START_KEY="TS20_SCALP_START_BALANCE", SCALP_FEE_KEY="TS20_SCALP_FEE", PAPER_ACCOUNT_KEY="TS20_ACTIVE_PAPER_ACCOUNT";
+let activePaperAccount="MAIN",scalpStartBalance=1000,scalpFeePercent=0.04;
+try{activePaperAccount=localStorage.getItem(PAPER_ACCOUNT_KEY)==="SCALP"?"SCALP":"MAIN";scalpStartBalance=Math.max(10,+localStorage.getItem(SCALP_START_KEY)||1000);scalpFeePercent=Math.max(0,+localStorage.getItem(SCALP_FEE_KEY)||0.04);}catch{}
 let autoSignalState={};
 try { autoSignalState=JSON.parse(localStorage.getItem("TS17_AUTO_SIGNAL_STATE")||"{}"); if(!autoSignalState||typeof autoSignalState!=="object")autoSignalState={}; } catch { autoSignalState={}; }
 let tickerSocket=null, chartSocket=null, chartStreamGeneration=0, chartCandles=[];
@@ -1033,7 +1047,7 @@ const candleShort=!!(lastCandle&&prevCandle&&lastCandle.close<prevCandle.close&&
 const trendsAligned=side==="LONG"?b.trend==="LONG"&&d.trend==="LONG":side==="SHORT"?b.trend==="SHORT"&&d.trend==="SHORT":false;
 const rsiInRange=side==="LONG"?a.rsi>=52&&a.rsi<=68:side==="SHORT"?a.rsi>=32&&a.rsi<=48:false;
 const momentumConfirmed=side==="LONG"?macdLong&&candleLong:side==="SHORT"?macdShort&&candleShort:false;
-const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Math.max(1,recent.length),dist=Math.max(atr*1.5,price*.005),entry=price,stop=side==="SHORT"?entry+dist:entry-dist,risk=Math.abs(entry-stop);
+const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Math.max(1,recent.length),dist=activePaperAccount==="SCALP"?Math.max(atr*1.1,price*.0015):Math.max(atr*1.5,price*.005),entry=price,stop=side==="SHORT"?entry+dist:entry-dist,risk=Math.abs(entry-stop);
   const stretch=Math.abs(price-a.ema20)/Math.max(price,1e-12)*100;
   if(side!=="WAIT"&&stretch>1.25){side="WAIT";reasons.push("Фильтр: цена далеко от EMA20 ("+stretch.toFixed(2)+"%)");}
   if(side!=="WAIT"&&!trendsAligned){side="WAIT";reasons.push("Фильтр: тренды 1H и 4H не совпадают");}
@@ -1042,7 +1056,7 @@ const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Mat
   if(side!=="WAIT"&&!momentumConfirmed){side="WAIT";reasons.push("Фильтр: нет подтверждения MACD и свечи");}
   if(side!=="WAIT"&&score<80){side="WAIT";reasons.push("Фильтр: сила сигнала ниже 80/100");}
 
-const tp1=side==="SHORT"?entry-risk:entry+risk,tp2=side==="SHORT"?entry-risk*2:entry+risk*2,tp3=side==="SHORT"?entry-risk*3:entry+risk*3;
+const r2=activePaperAccount==="SCALP"?1.5:2,r3=activePaperAccount==="SCALP"?2:3;const tp1=side==="SHORT"?entry-risk:entry+risk,tp2=side==="SHORT"?entry-risk*r2:entry+risk*r2,tp3=side==="SHORT"?entry-risk*r3:entry+risk*r3;
 
 if(side==="WAIT")reasons.push("Нет достаточных подтверждений");
 
@@ -1055,7 +1069,8 @@ return {
 }
 
 async function scanCoin(sym,ticker) {
-  const [raw15,raw1,raw4]=await Promise.all([getCandles(sym,"15m",120),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
+  const signalInterval=activePaperAccount==="SCALP"?( ["1m","3m","5m"].includes(timeframe)?timeframe:"5m" ):"15m";
+  const [raw15,raw1,raw4]=await Promise.all([getCandles(sym,signalInterval,150),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
   // Exclude the currently forming candle from signal calculations.
   const c15=raw15.length>2?raw15.slice(0,-1):raw15;
   const c1=raw1.length>2?raw1.slice(0,-1):raw1;
@@ -1579,16 +1594,21 @@ function saveTrades() {
 
 }
 
-function getPaperEquity() {
-  return PAPER_START_BALANCE+trades.reduce((sum,t)=>sum+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(t.status==="CLOSED"?(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100:0)),0);
-}
+function tradeAccount(t){return t.account==="SCALP"?"SCALP":"MAIN";}
+function accountStartBalance(account){return account==="SCALP"?scalpStartBalance:PAPER_START_BALANCE;}
+function accountTrades(account){return trades.filter(t=>tradeAccount(t)===account);}
+function getAccountEquity(account){const start=accountStartBalance(account);return start+accountTrades(account).reduce((sum,t)=>sum+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(t.status==="CLOSED"?(+t.result||0)*(+t.capitalAtEntry||start)/100:0)),0);}
+function getPaperEquity(){return getAccountEquity(activePaperAccount);}
+function setPaperAccount(account){activePaperAccount=account==="SCALP"?"SCALP":"MAIN";timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));try{localStorage.setItem(PAPER_ACCOUNT_KEY,activePaperAccount);}catch{};$("paperAccountSelect").value=activePaperAccount;renderPaperMetrics();renderJournal();refreshAll();}
+function setScalpCapital(value){const n=+value;if(!Number.isFinite(n)||n<10){alert("Минимальный стартовый капитал скальпинга — $10");$("scalpCapitalInput").value=scalpStartBalance;return;}scalpStartBalance=n;try{localStorage.setItem(SCALP_START_KEY,String(n));}catch{};renderPaperMetrics();renderJournal();}
+function setScalpFee(value){const n=+value;if(!Number.isFinite(n)||n<0||n>1){alert("Комиссия должна быть от 0 до 1% за сторону");$("scalpFeeInput").value=scalpFeePercent;return;}scalpFeePercent=n;try{localStorage.setItem(SCALP_FEE_KEY,String(n));}catch{};renderPaperMetrics();}
 function getTodayRealizedPnL() {
   const start=new Date(); start.setHours(0,0,0,0);
-  return trades.filter(t=>t.status==="CLOSED"&&t.closedAtISO&&Date.parse(t.closedAtISO)>=start.getTime())
+  return accountTrades(activePaperAccount).filter(t=>t.status==="CLOSED"&&t.closedAtISO&&Date.parse(t.closedAtISO)>=start.getTime())
     .reduce((sum,t)=>sum+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:0),0);
 }
 function getFloatingPnL() {
-  return trades.filter(t=>t.status==="OPEN").reduce((sum,t)=>{
+  return accountTrades(activePaperAccount).filter(t=>t.status==="OPEN").reduce((sum,t)=>{
     const price=+(market[t.symbol]?.price||t.entry),dir=t.side==="SHORT"?-1:1;
     if(Number.isFinite(+t.remainingQty))return sum+(price-(+t.entry||price))*dir*(+t.remainingQty||0);
     return sum+(price-(+t.entry||price))/Math.max(+t.entry||price,1)*((+t.capitalAtEntry||PAPER_START_BALANCE)/100)*(t.side==="SHORT"?-1:1);
@@ -1609,7 +1629,13 @@ function updateTradeFloatingCells(symbol,price) {
 }
 
 function renderPaperMetrics() {
-  const equity=getPaperEquity(),floating=getFloatingPnL(),today=getTodayRealizedPnL(),limit=PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100;
+  const equity=getPaperEquity(),floating=getFloatingPnL(),today=getTodayRealizedPnL(),limit=accountStartBalance(activePaperAccount)*PAPER_DAILY_LOSS_LIMIT/100;
+  const scalpEquity=getAccountEquity("SCALP"),scalpPnL=scalpEquity-scalpStartBalance;
+  if($("scalpBalance"))$("scalpBalance").textContent="$"+number(scalpEquity,2);
+  if($("scalpPnL")){$("scalpPnL").textContent=(scalpPnL>=0?"+$":"-$")+number(Math.abs(scalpPnL),2);$("scalpPnL").className="metric-value "+(scalpPnL>=0?"green":"red");}
+  if($("scalpCapitalInput"))$("scalpCapitalInput").value=scalpStartBalance;
+  if($("scalpFeeInput"))$("scalpFeeInput").value=scalpFeePercent;
+  if($("paperAccountSelect"))$("paperAccountSelect").value=activePaperAccount;
   if($("paperBalance"))$("paperBalance").textContent="$"+number(equity,2);
   if($("paperFloating")){$("paperFloating").textContent=(floating>=0?"+$":"-$")+number(Math.abs(floating),2);$("paperFloating").className="metric-value "+(floating>=0?"green":"red");}
   if($("paperToday")){$("paperToday").textContent=(today>=0?"+$":"-$")+number(Math.abs(today),2);$("paperToday").className="metric-value "+(today>=0?"green":"red");}
@@ -1620,36 +1646,36 @@ function autoOpenPaperTrades(results) {
   let stateChanged=false,opened=0;
   const nowDate=new Date(),todayKey=nowDate.getFullYear()+"-"+String(nowDate.getMonth()+1).padStart(2,"0")+"-"+String(nowDate.getDate()).padStart(2,"0");
   try{if(localStorage.getItem("TS17_AUTO_SIGNAL_DAY")!==todayKey){autoSignalState={};localStorage.setItem("TS17_AUTO_SIGNAL_DAY",todayKey);stateChanged=true;}}catch{}
-  if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)) { renderPaperMetrics(); return; }
+  if(getTodayRealizedPnL()<=-(accountStartBalance(activePaperAccount)*PAPER_DAILY_LOSS_LIMIT/100)) { renderPaperMetrics(); return; }
   for(const x of results) {
     const side=["LONG","SHORT"].includes(x.signal)&&x.score>=80&&x.qualityApproved?x.signal:"WAIT";
-    const previous=autoSignalState[x.symbol]||"";
+    const signalKey=activePaperAccount+":"+x.symbol,previous=autoSignalState[signalKey]||"";
     // Record WAIT so a later fresh signal can trigger again. Repeated scans of the same side do not duplicate trades.
-    if(side==="WAIT") { if(previous!=="WAIT") { autoSignalState[x.symbol]="WAIT"; stateChanged=true; } continue; }
+    if(side==="WAIT") { if(previous!=="WAIT") { autoSignalState[signalKey]="WAIT"; stateChanged=true; } continue; }
     if(previous===side)continue;
-    if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { autoSignalState[x.symbol]=side; stateChanged=true; continue; }
-    if(trades.filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN)continue;
+    if(trades.some(t=>tradeAccount(t)===activePaperAccount&&t.symbol===x.symbol&&t.status==="OPEN")) { autoSignalState[signalKey]=side; stateChanged=true; continue; }
+    if(accountTrades(activePaperAccount).filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN)continue;
     const originalEntry=+x.entry||+x.price,entry=+x.price||originalEntry,shift=entry-originalEntry;
     const stop=(+x.stop||entry)-shift,tp1=(+x.tp1||entry)-shift,tp2=(+x.tp2||entry)-shift,tp3=(+x.tp3||entry)-shift;
     const distance=Math.abs(entry-stop); if(!distance||!Number.isFinite(distance))continue;
     const equity=Math.max(0,getPaperEquity()),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=riskCash/distance;
     const now=new Date();
-    trades.push({id:Date.now()+Math.floor(Math.random()*1000),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"EMA + RSI + MACD",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
-    autoSignalState[x.symbol]=side; stateChanged=true; opened++;
+    trades.push({id:Date.now()+Math.floor(Math.random()*1000),account:activePaperAccount,date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:activePaperAccount==="SCALP"?-(entry*quantity*scalpFeePercent/100):0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"EMA + RSI + MACD",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
+    autoSignalState[signalKey]=side; stateChanged=true; opened++;
   }
   if(stateChanged)try{localStorage.setItem("TS17_AUTO_SIGNAL_STATE",JSON.stringify(autoSignalState));}catch{}
   if(opened){saveTrades();renderJournal();}
 }
 
 function addTrade() {
-  if(trades.filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN){alert("Достигнут лимит открытых виртуальных позиций: "+PAPER_MAX_OPEN);return;}
-  if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)){alert("Достигнут дневной лимит убытка. Новые сделки остановлены до завтра.");return;}
+  if(accountTrades(activePaperAccount).filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN){alert("Достигнут лимит открытых виртуальных позиций: "+PAPER_MAX_OPEN);return;}
+  if(getTodayRealizedPnL()<=-(accountStartBalance(activePaperAccount)*PAPER_DAILY_LOSS_LIMIT/100)){alert("Достигнут дневной лимит убытка. Новые сделки остановлены до завтра.");return;}
   const x=market[selectedSymbol];
   if(!x||x.signal==="WAIT"||!x.qualityApproved) { alert("Выберите монету с подтверждённым сигналом (сила ≥80, тренды 1H/4H, RSI, объём, MACD и свеча)."); return; }
-  if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { alert("По этой монете уже есть открытая сделка."); return; }
+  if(trades.some(t=>tradeAccount(t)===activePaperAccount&&t.symbol===x.symbol&&t.status==="OPEN")) { alert("На выбранном счёте по этой монете уже есть открытая сделка."); return; }
   const now=new Date(),entry=+x.price||+x.entry,shift=entry-(+x.entry||entry),stop=(+x.stop||entry)-shift,tp1=(+x.tp1||entry)-shift,tp2=(+x.tp2||entry)-shift,tp3=(+x.tp3||entry)-shift;
   const equity=Math.max(0,getPaperEquity()),distance=Math.abs(entry-stop),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=distance?riskCash/distance:0;
-  trades.push({id:Date.now(),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side:x.signal,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:false,strategy:"Manual",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
+  trades.push({id:Date.now(),account:activePaperAccount,date:now.toLocaleString("ru-RU"),symbol:x.symbol,side:x.signal,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:activePaperAccount==="SCALP"?-(entry*quantity*scalpFeePercent/100):0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:false,strategy:"Manual",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
   saveTrades(); renderJournal(); alert("Виртуальная сделка добавлена в журнал.");
 }
 
@@ -1657,7 +1683,7 @@ function realizePaper(t,price,qty) {
   const amount=Math.min(Math.max(0,+t.remainingQty||0),Math.max(0,qty));
   if(!amount)return;
   const dir=t.side==="SHORT"?-1:1;
-  t.pnlDollar=(+t.pnlDollar||0)+(price-t.entry)*dir*amount;
+  t.pnlDollar=(+t.pnlDollar||0)+(price-t.entry)*dir*amount-(tradeAccount(t)==="SCALP"?price*amount*scalpFeePercent/100:0);
   t.remainingQty=Math.max(0,(+t.remainingQty||0)-amount);
 }
 
@@ -1725,16 +1751,16 @@ function clearJournal() {
 }
 
 function renderJournal() {
-  const closed=trades.filter(t=>t.status==="CLOSED"),wins=closed.filter(t=>+t.result>0),loss=closed.filter(t=>+t.result<0),wr=closed.length?wins.length/closed.length*100:0,gp=wins.reduce((a,t)=>a+ +t.result,0),gl=Math.abs(loss.reduce((a,t)=>a+ +t.result,0));
-  $("totalTrades").textContent=trades.length;
+  const activeTrades=accountTrades(activePaperAccount),closed=activeTrades.filter(t=>t.status==="CLOSED"),wins=closed.filter(t=>+t.result>0),loss=closed.filter(t=>+t.result<0),wr=closed.length?wins.length/closed.length*100:0,gp=wins.reduce((a,t)=>a+ +t.result,0),gl=Math.abs(loss.reduce((a,t)=>a+ +t.result,0));
+  $("totalTrades").textContent=activeTrades.length;
   $("winTrades").textContent=wins.length;
   $("lossTrades").textContent=loss.length;
   $("winRate").textContent=number(wr,1)+"%";
   $("profitFactor").textContent=gl?number(gp/gl,2):gp>0?"∞":"—";
   const rValues=closed.filter(t=>+t.riskCash>0&&Number.isFinite(+t.pnlDollar)).map(t=>+t.pnlDollar/+t.riskCash);
   $("averageR").textContent=rValues.length?number(rValues.reduce((a,b)=>a+b,0)/rValues.length,2)+"R":"—";
-  let curve=PAPER_START_BALANCE,peak=curve,maxDD=0;
-  closed.slice().sort((a,b)=>a.id-b.id).forEach(t=>{curve+=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100;peak=Math.max(peak,curve);if(peak>0)maxDD=Math.max(maxDD,(peak-curve)/peak*100);});
+  let curve=accountStartBalance(activePaperAccount),peak=curve,maxDD=0;
+  closed.slice().sort((a,b)=>a.id-b.id).forEach(t=>{curve+=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||accountStartBalance(activePaperAccount))/100;peak=Math.max(peak,curve);if(peak>0)maxDD=Math.max(maxDD,(peak-curve)/peak*100);});
   $("maxDrawdown").textContent=number(maxDD,2)+"%";
   const groups={};
   closed.forEach(t=>{const key=t.strategy||"Legacy / manual";(groups[key]||(groups[key]=[])).push(t);});
@@ -1744,7 +1770,7 @@ function renderJournal() {
 $("journalBody").innerHTML=trades.length?trades.slice().reverse().map(t=> {
     const r=+t.result||0,cls=r>0?"green":r<0?"red":"muted",status=t.status==="OPEN"?`OPEN${t.auto?" · AUTO":""} · ${t.tp1Hit?"TP1 ✓ · SL BE":"TP1 ○"} · ${t.tp2Hit?"TP2 ✓ · трейлинг":"TP2 ○"}`:`CLOSED · ${t.closeReason||""}`;
     const floating=t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,floatClass=floating>0?"green":floating<0?"red":"muted";
-    return `<tr><td>${t.date||"—"}</td><td>${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td id="floating-${t.id}" class="${floatClass}">${t.status==="OPEN"?(floating>=0?"+$":"-$")+number(Math.abs(floating),2):"—"}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
+    return `<tr><td>${t.date||"—"}</td><td>${tradeAccount(t)==="SCALP"?"⚡ SCALP":"MAIN"} · ${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td id="floating-${t.id}" class="${floatClass}">${t.status==="OPEN"?(floating>=0?"+$":"-$")+number(Math.abs(floating),2):"—"}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
 
   }
   ).join(""):'<tr><td colspan="9" class="muted">Сделок пока нет</td></tr>';
@@ -1790,10 +1816,10 @@ function renderBalanceChart() {
     color:"#19c784",lineWidth:2
   }
   );
-  let balance=PAPER_START_BALANCE;
-  const closed=trades.filter(t=>t.status==="CLOSED").slice().sort((a,b)=>a.id-b.id),base=Math.floor(Date.now()/1000)-Math.max(closed.length,1)*3600,data=[{time:base,value:balance}];
+  let balance=accountStartBalance(activePaperAccount);
+  const closed=accountTrades(activePaperAccount).filter(t=>t.status==="CLOSED").slice().sort((a,b)=>a.id-b.id),base=Math.floor(Date.now()/1000)-Math.max(closed.length,1)*3600,data=[{time:base,value:balance}];
   closed.forEach((t,i)=> {
-    const pnl=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100;
+    const pnl=Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||accountStartBalance(activePaperAccount))/100;
     balance+=pnl;
     data.push({time:base+(i+1)*3600,value:balance});
   });
@@ -1816,13 +1842,13 @@ function exportCSV() {
     return;
 
   }
-  const rows=[["Дата","Монета","Сторона","Стратегия","Вход","SL","TP1","TP2","TP3","Статус","PnL $","Плавающий PnL $","Результат %","Причина"],...trades.map(t=>[t.date,t.symbol,t.side,t.strategy||"Legacy",t.entry,t.stop,t.tp1,t.tp2,t.tp3,t.status,t.pnlDollar,t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,t.result,t.closeReason||""])],csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="trading-signals-journal.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  const rows=[["Дата","Счёт","Монета","Сторона","Стратегия","Вход","SL","TP1","TP2","TP3","Статус","PnL $","Плавающий PnL $","Результат %","Причина"],...trades.map(t=>[t.date,tradeAccount(t),t.symbol,t.side,t.strategy||"Legacy",t.entry,t.stop,t.tp1,t.tp2,t.tp3,t.status,t.pnlDollar,t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,t.result,t.closeReason||""])],csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="trading-signals-journal.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function loadVisitorCount(){try{const r=await fetch("https://api.counterapi.dev/v1/youtinagers09/trading-signals-web/up",{cache:"no-store"});if(!r.ok)throw Error("Counter HTTP "+r.status);const d=await r.json();$("visitorCount").textContent=Number(d.count??d.value).toLocaleString("ru-RU");}catch{$("visitorCount").textContent="недоступен";}}
 function copyWallet(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(WALLET).then(()=>alert("Адрес скопирован")).catch(()=>prompt("Скопируйте кошелёк:",WALLET));else prompt("Скопируйте кошелёк:",WALLET);}
 function openTronscan(){window.open("https://tronscan.org/#/address/"+WALLET,"_blank","noopener");}
 function showSupport(){$("supportModal").style.display="flex";}function hideSupport(){$("supportModal").style.display="none";}
 $("soundButton").textContent=soundEnabled?"🔔 Звук вкл.":"🔕 Звук выкл.";
-initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);refreshAll();setInterval(refreshAll,180000);
+initChart();loadVisitorCount();renderNotificationCount();$("paperAccountSelect").value=activePaperAccount;$("scalpCapitalInput").value=scalpStartBalance;$("scalpFeeInput").value=scalpFeePercent;timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);refreshAll();setInterval(refreshAll,180000);
 </script>
   
 <!-- РЕЙТИНГ СТРАТЕГИЙ -->
@@ -2258,4 +2284,4 @@ initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderP
 })();
 </script>
 </body>
-</html>
+  </html>

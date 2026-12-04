@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Signals — Крупные сделки Bybit</title>
+<style>
+:root{--bg:#0b1220;--p:#111c2e;--p2:#17243a;--b:#263750;--t:#e8eef8;--m:#91a1b8;--g:#19c784;--r:#ff5364;--blue:#4da3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px;background:#101a2b;border-bottom:1px solid var(--b)}
+h1{font-size:20px;margin:0}main{max-width:1450px;margin:auto;padding:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.panel{background:var(--p);border:1px solid var(--b);border-radius:10px;padding:14px;margin-bottom:14px}
+button,input,select{background:#1b2b43;color:var(--t);border:1px solid #344965;border-radius:7px;padding:9px 11px}button{cursor:pointer}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.metric{background:var(--p2);border:1px solid var(--b);border-radius:8px;padding:12px}.metric small{display:block;color:var(--m)}.metric strong{display:block;font-size:20px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 7px;border-bottom:1px solid var(--b);text-align:left}th{color:var(--m);font-weight:normal}.scroll{overflow:auto;max-height:620px}
+.badge{padding:4px 7px;border-radius:5px;font-weight:bold;font-size:11px}.buy{color:#36e6a3;background:#123d32}.sell{color:#ff7785;background:#481f2a}
+.muted{color:var(--m);font-size:12px;line-height:1.5}.active{color:var(--g)}.offline{color:#f5bd4f}
+@media(max-width:800px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){main{padding:9px}header{padding:12px}}
+</style></head>
+<body>
+<header><h1>📡 Крупные сделки <span style="color:var(--blue)">Bybit</span></h1>
+<div class="row"><span id="status" class="offline">● Подключение…</span>
+<button onclick="location.href='index.html'">← Trading Signals</button>
+<button id="soundBtn" onclick="toggleSound()">🔕 Звук выкл.</button>
+<button onclick="enableNotifications()">🔔 Разрешить уведомления</button></div></header>
+<main>
+<section class="metrics">
+<div class="metric"><small>Сделок за сессию</small><strong id="count">0</strong></div>
+<div class="metric"><small>Объём за сессию</small><strong id="total">$0</strong></div>
+<div class="metric"><small>Крупнейшая сделка</small><strong id="largest">$0</strong></div>
+<div class="metric"><small>Монет в потоке</small><strong id="coinCount">50</strong></div>
+</section>
+<section class="panel"><h2>Фильтры</h2><div class="row">
+<label>Объём одной сделки ≥ <input id="singleMin" type="number" value="100000" min="1000" step="1000" style="width:130px"> USDT</label>
+<label>Сумма за 1 сек. ≥ <input id="clusterMin" type="number" value="250000" min="10000" step="10000" style="width:130px"> USDT</label>
+<label>Сторона <select id="sideFilter"><option value="ALL">Все</option><option value="Buy">Покупки</option><option value="Sell">Продажи</option></select></label>
+<button onclick="clearEvents()">Очистить ленту</button><button onclick="reconnect()">Переподключить</button></div>
+<p class="muted">Источник — публичный поток исполненных USDT-фьючерсных сделок Bybit. Это не RedScalp и не лимитные заявки в стакане. Для уведомлений страница должна быть открыта; фоновые push-уведомления требуют серверной части.</p></section>
+<section class="panel"><h2>Крупные исполнения</h2><div class="scroll"><table><thead><tr><th>Время</th><th>Монета</th><th>Агрессор</th><th>Цена</th><th>Объём USDT</th><th>Событие</th></tr></thead><tbody id="events"><tr><td colspan="6" class="muted">Ожидание потока…</td></tr></tbody></table></div></section>
+<section class="panel"><p class="muted">BUY агрессор — исполнение инициативной покупки; SELL агрессор — инициативная продажа. Большой объём не является гарантией направления цены: проверяй последующую реакцию, спред и повторяемость сделок.</p></section>
+</main>
+<script>
+"use strict";
+const SYMBOLS=["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT", "TRXUSDT", "LTCUSDT", "BCHUSDT", "NEARUSDT", "APTUSDT", "ARBUSDT", "OPUSDT", "INJUSDT", "SUIUSDT", "ATOMUSDT", "FILUSDT", "ETCUSDT", "ICPUSDT", "RENDERUSDT", "AAVEUSDT", "UNIUSDT", "MKRUSDT", "TIAUSDT", "SEIUSDT", "FETUSDT", "TONUSDT", "WIFUSDT", "PEPEUSDT", "SHIBUSDT", "GALAUSDT", "RUNEUSDT", "EGLDUSDT", "XLMUSDT", "HBARUSDT", "VETUSDT", "ALGOUSDT", "SANDUSDT", "MANAUSDT", "CRVUSDT", "JUPUSDT", "JTOUSDT", "ENAUSDT", "WLDUSDT", "ORDIUSDT", "ONDOUSDT"], WS="wss://stream.bybit.com/v5/public/linear";
+const $=id=>document.getElementById(id);
+let socket=null,retry=null,sound=false,tradeCount=0,totalVolume=0,largest=0,events=[],clusters=new Map(),audio=null;
+function fmt(n){return Number(n).toLocaleString("ru-RU",{maximumFractionDigits:2})}
+function usd(n){return "$"+fmt(n)}
+function setStatus(s,on=false){$("status").textContent="● "+s;$("status").className=on?"active":"offline"}
+function toggleSound(){sound=!sound;$("soundBtn").textContent=sound?"🔔 Звук вкл.":"🔕 Звук выкл.";if(sound)beep(680)}
+function beep(freq=850){if(!sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.value=.05;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}catch(e){}}
+async function enableNotifications(){if(!("Notification"in window)){alert("Уведомления не поддерживаются");return}let p=await Notification.requestPermission();alert(p==="granted"?"Уведомления разрешены":"Разрешение не предоставлено")}
+function notify(title,body){if("Notification"in window&&Notification.permission==="granted")try{new Notification(title,{body,tag:title+body.slice(0,20)})}catch(e){}beep()}
+function reconnect(){if(retry)clearTimeout(retry);if(socket){try{socket.onclose=null;socket.close()}catch(e){}}connect()}
+function connect(){setStatus("Подключение…");socket=new WebSocket(WS);
+socket.onopen=()=>{setStatus("Подключено к Bybit",true);let topics=SYMBOLS.map(s=>"publicTrade."+s);for(let i=0;i<topics.length;i+=10)socket.send(JSON.stringify({op:"subscribe",args:topics.slice(i,i+10)}))};
+socket.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(e){return}if(Array.isArray(d.data))d.data.forEach(handleTrade)};
+socket.onerror=()=>setStatus("Ошибка WebSocket");socket.onclose=()=>{setStatus("Связь потеряна");retry=setTimeout(connect,3000)}}
+function handleTrade(t){let price=+t.p,qty=+t.v,vol=price*qty,side=t.S;if(!Number.isFinite(vol)||vol<=0)return;
+tradeCount++;totalVolume+=vol;largest=Math.max(largest,vol);$("count").textContent=fmt(tradeCount);$("total").textContent=usd(totalVolume);$("largest").textContent=usd(largest);
+let now=Date.now(),key=t.s+"|"+side,c=clusters.get(key);if(!c||now-c.time>1000)c={time:now,volume:0,symbol:t.s,side,notified:false};c.volume+=vol;clusters.set(key,c);
+let big=vol>=Math.max(1000,+$("singleMin").value||100000),group=c.volume>=Math.max(10000,+$("clusterMin").value||250000);
+if((big||group)&&($("sideFilter").value==="ALL"||$("sideFilter").value===side)){let type=big?"Крупная сделка":"Суммарно за 1 сек.",item={time:new Date(+t.T||now).toLocaleTimeString("ru-RU"),symbol:t.s,side,price,volume:big?vol:c.volume,type};addEvent(item);if(big)notify("Крупная сделка · "+t.s,side+" · "+usd(vol)+" · "+fmt(price));else if(!c.notified){c.notified=true;notify("Поток объёма · "+t.s,side+" за 1 сек. · "+usd(c.volume))}}
+}
+function addEvent(x){events.unshift(x);events=events.slice(0,300);render()}
+function render(){$("events").innerHTML=events.map(x=>`<tr><td>${x.time}</td><td><b>${x.symbol}</b></td><td><span class="badge ${x.side==="Buy"?"buy":"sell"}">${x.side==="Buy"?"BUY агрессор":"SELL агрессор"}</span></td><td>${fmt(x.price)}</td><td>${usd(x.volume)}</td><td>${x.type}</td></tr>`).join("")||'<tr><td colspan="6" class="muted">Нет событий</td></tr>'}
+function clearEvents(){events=[];clusters.clear();render()}
+connect();
+</script></body></html>

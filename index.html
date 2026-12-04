@@ -314,15 +314,6 @@ h1 {
 .metric-value {
   font-size:17px}
 }
-
-.scanner-extra-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
-.scanner-extra-controls select{max-width:180px}
-.journal-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
-.journal-tabs button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
-.scanner-collapse-note{font-size:12px;color:var(--muted);margin:7px 0}
-.auto-switches{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.auto-switches label{display:flex;gap:6px;align-items:center}
-
 </style>
   
 <style>
@@ -481,6 +472,7 @@ h1 {
 </button>
 <button id="soundButton" onclick="toggleSound()">🔕 Звук выкл.</button>
 <button onclick="refreshAll()">↻ Обновить</button>
+<button onclick="location.href='large-volume.html'">📡 Крупные сделки</button>
 <button class="donate-button" onclick="showSupport()">♥ Поддержать</button>
 </div>
 </header>
@@ -542,15 +534,7 @@ h1 {
 <option value="volume">По объёму</option>
 </select>
 </div>
-<div class="scanner-extra-controls">
-<label for="coinCategory">Категория:</label>
-<select id="coinCategory" onchange="renderScanner()">
-<option value="ALL">Все монеты</option><option value="MAJOR">Основные</option><option value="DEFI">DeFi</option><option value="L1">Layer 1</option><option value="AI">AI / Data</option><option value="MEME">Мем-монеты</option><option value="GAMING">Gaming / Metaverse</option><option value="OTHER">Другие</option>
-</select>
-<button id="scannerExpandButton" onclick="toggleScannerExpanded()">Показать все ({len(all_syms)})</button>
-</div>
-<div class="scanner-collapse-note" id="scannerCollapseNote">Показаны первые 5 монет. Нажмите «Показать все», чтобы раскрыть список.</div>
-<div class="scroll" id="scannerTableWrap">
+<div class="scroll">
 <table>
 <thead>
 <tr>
@@ -698,13 +682,11 @@ h1 {
 </div>
 <section class="panel">
 <h2>📒 Виртуальный терминал и журнал</h2>
-<div class="journal-tabs"><button id="journalMainTab" class="active" onclick="setJournalTab('MAIN')">Обычные сделки</button><button id="journalScalpTab" onclick="setJournalTab('SCALP')">⚡ Скальпинг</button></div>
 <div class="form-row">
 <label>Счёт для новых сделок:</label>
 <select id="paperAccountSelect" onchange="setPaperAccount(this.value)"><option value="MAIN">Основной</option><option value="SCALP">Скальпинг</option></select>
 <label>Стартовый капитал скальпинга $:</label>
 <input id="scalpCapitalInput" type="number" min="10" step="50" value="1000" onchange="setScalpCapital(this.value)"><label>Комиссия скальпинга % за сторону:</label><input id="scalpFeeInput" type="number" min="0" max="1" step="0.01" value="0.04" onchange="setScalpFee(this.value)">
-<div class="auto-switches"><label><input type="checkbox" id="autoMainToggle" onchange="setAutoOpenEnabled('MAIN',this.checked)"> Автовход: основной</label><label><input type="checkbox" id="autoScalpToggle" onchange="setAutoOpenEnabled('SCALP',this.checked)"> Автовход: скальпинг</label></div>
 </div>
 <div class="grid" style="margin-bottom:12px">
 <div class="metric"><div class="metric-label">Виртуальный баланс</div><div class="metric-value" id="paperBalance">$1,000.00</div></div>
@@ -766,7 +748,7 @@ h1 {
 </thead>
 <tbody id="journalBody">
 <tr>
-<td colspan="9" class="muted">Нет сделок</td>
+<td colspan="8" class="muted">Нет сделок</td>
 </tr>
 </tbody>
 </table>
@@ -824,19 +806,7 @@ const API="https://api.binance.com";
 
 const WALLET="TFBsLM6CbwbLUAvYkBYoZ2t42GRibCbto9";
 
-const SYMBOLS=["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","DOGEUSDT","ADAUSDT","AVAXUSDT","LINKUSDT","DOTUSDT","TRXUSDT","LTCUSDT","BCHUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","INJUSDT","SUIUSDT","ATOMUSDT","FILUSDT","ETCUSDT","ICPUSDT","RENDERUSDT","AAVEUSDT","UNIUSDT","MKRUSDT","TIAUSDT","SEIUSDT","FETUSDT","TONUSDT","WIFUSDT","PEPEUSDT","SHIBUSDT","GALAUSDT","RUNEUSDT","EGLDUSDT","XLMUSDT","HBARUSDT","VETUSDT","ALGOUSDT","SANDUSDT","MANAUSDT","CRVUSDT","JUPUSDT","JTOUSDT","ENAUSDT","WLDUSDT","ORDIUSDT","ONDOUSDT","BATUSDT","ZECUSDT","DASHUSDT","XMRUSDT","KAVAUSDT","ZILUSDT","IOTAUSDT","EOSUSDT","NEOUSDT","QTUMUSDT","XTZUSDT","CHZUSDT","1INCHUSDT","COMPUSDT","SNXUSDT","YFIUSDT","SUSHIUSDT","LDOUSDT","PENDLEUSDT","DYDXUSDT","GMXUSDT","CAKEUSDT","TRBUSDT","STXUSDT","MINAUSDT","ROSEUSDT","KSMUSDT","ASTRUSDT","GRTUSDT","ANKRUSDT","CFXUSDT","ARKMUSDT","ARKUSDT","ACEUSDT","BLURUSDT","MASKUSDT","BANDUSDT","WOOUSDT","ZRXUSDT","LRCUSDT","IMXUSDT","MANTAUSDT","STRKUSDT","ZKUSDT","POLUSDT","JASMYUSDT","TURBOUSDT","FLOKIUSDT","BOMEUSDT","NOTUSDT"];
-let scannerExpanded=false;
-const COIN_CATEGORY_MAP={
-MAJOR:["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","DOGEUSDT","TRXUSDT","TONUSDT","LTCUSDT","BCHUSDT","LINKUSDT"],
-DEFI:["AAVEUSDT","UNIUSDT","MKRUSDT","CRVUSDT","JUPUSDT","JTOUSDT","ENAUSDT","LDOUSDT","PENDLEUSDT","DYDXUSDT","GMXUSDT","CAKEUSDT","1INCHUSDT","COMPUSDT","SNXUSDT","SUSHIUSDT","YFIUSDT"],
-L1:["BTCUSDT","ETHUSDT","SOLUSDT","ADAUSDT","AVAXUSDT","DOTUSDT","NEARUSDT","APTUSDT","SUIUSDT","ATOMUSDT","ETCUSDT","ICPUSDT","TONUSDT","XLMUSDT","HBARUSDT","VETUSDT","ALGOUSDT","EGLDUSDT","SEIUSDT","TIAUSDT","INJUSDT","ZECUSDT","DASHUSDT","XMRUSDT","KAVAUSDT","EOSUSDT","NEOUSDT","QTUMUSDT","XTZUSDT","STXUSDT","MINAUSDT","KSMUSDT","ROSEUSDT","CFXUSDT","POLUSDT","STRKUSDT","ZKUSDT"],
-AI:["FETUSDT","RENDERUSDT","WLDUSDT","ARKMUSDT","GRTUSDT","OCEANUSDT","TAOUSDT","PHBUSDT","AIOZUSDT"],
-MEME:["WIFUSDT","PEPEUSDT","SHIBUSDT","FLOKIUSDT","BOMEUSDT","TURBOUSDT","BONKUSDT","DOGEUSDT","NOTUSDT"],
-GAMING:["GALAUSDT","SANDUSDT","MANAUSDT","IMXUSDT","AXSUSDT","ENJUSDT","BLURUSDT","ACEUSDT","MANTAUSDT"]
-};
-let autoOpenMainEnabled=true,autoOpenScalpEnabled=true;
-try{autoOpenMainEnabled=localStorage.getItem("TS20_AUTO_MAIN")!=="0";autoOpenScalpEnabled=localStorage.getItem("TS20_AUTO_SCALP")!=="0";}catch{}
-
+const SYMBOLS=["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","DOGEUSDT","ADAUSDT","AVAXUSDT","LINKUSDT","DOTUSDT","TRXUSDT","LTCUSDT","BCHUSDT","NEARUSDT","APTUSDT","ARBUSDT","OPUSDT","INJUSDT","SUIUSDT","ATOMUSDT","FILUSDT","ETCUSDT","ICPUSDT","RENDERUSDT","AAVEUSDT","UNIUSDT","MKRUSDT","TIAUSDT","SEIUSDT","FETUSDT","TONUSDT","WIFUSDT","PEPEUSDT","SHIBUSDT","GALAUSDT","RUNEUSDT","EGLDUSDT","XLMUSDT","HBARUSDT","VETUSDT","ALGOUSDT","SANDUSDT","MANAUSDT","CRVUSDT","JUPUSDT","JTOUSDT","ENAUSDT","WLDUSDT","ORDIUSDT","ONDOUSDT"];
 
 let market= {
 
@@ -1260,13 +1230,10 @@ function connectChartStream(sym,timeframeValue) {
 }
 
 function renderScanner() {
-  const q=$("coinSearch").value.trim().toUpperCase(),f=$("signalFilter").value,sort=$("sortFilter").value,category=$("coinCategory")?$("coinCategory").value:"ALL";
-  let list=Object.values(market).filter(x=>x.symbol.includes(q)&&(f==="ALL"||x.signal===f)&&(!showFavoritesOnly||favorites.includes(x.symbol))&&(category==="ALL"||(category==="OTHER"?!Object.values(COIN_CATEGORY_MAP).some(arr=>arr.includes(x.symbol)):((COIN_CATEGORY_MAP[category]||[]).includes(x.symbol)))));
+  const q=$("coinSearch").value.trim().toUpperCase(),f=$("signalFilter").value,sort=$("sortFilter").value;
+  let list=Object.values(market).filter(x=>x.symbol.includes(q)&&(f==="ALL"||x.signal===f)&&(!showFavoritesOnly||favorites.includes(x.symbol)));
   list.sort((a,b)=>sort==="change"?b.change-a.change:sort==="volume"?b.volume-a.volume:b.score-a.score);
-  const displayList=scannerExpanded?list:list.slice(0,5);
-  if($("scannerExpandButton"))$("scannerExpandButton").textContent=scannerExpanded?"Свернуть до 5":"Показать все ("+list.length+")";
-  if($("scannerCollapseNote"))$("scannerCollapseNote").textContent=scannerExpanded?"Показаны все найденные монеты ("+list.length+").":"Показаны первые 5 монет из "+list.length+" найденных. Нажмите «Показать все», чтобы раскрыть список.";
-  $("scannerBody").innerHTML=displayList.length?displayList.map(x=> {
+  $("scannerBody").innerHTML=list.length?list.map(x=> {
     const cl=x.signal==="LONG"?"signal-long":x.signal==="SHORT"?"signal-short":"signal-wait";
     return `<tr onclick="selectCoin('${x.symbol}')"><td><button class="favorite-btn ${favorites.includes(x.symbol)?"active":""}" onclick="event.stopPropagation();toggleFavorite('${x.symbol}')">${favorites.includes(x.symbol)?"★":"☆"}</button></td><td><b>${x.symbol.replace("USDT","")}</b></td><td>${priceFormat(x.price)}</td><td class="${x.change>=0?"green":"red"}">${number(x.change)}%</td><td><span class="signal ${cl}">${x.signal}</span></td><td><span class="${scoreColor(x.score)}">${x.score}</span></td><td>${number(x.rsi,1)}</td><td class="${x.trend==="LONG"?"green":x.trend==="SHORT"?"red":"muted"}">${x.trend}</td><td>${number(x.volRatio,2)}x</td></tr>`;
 
@@ -1274,8 +1241,6 @@ function renderScanner() {
   ).join(""):'<tr><td colspan="9" class="muted">Ничего не найдено</td></tr>';
 
 }
-
-function toggleScannerExpanded(){scannerExpanded=!scannerExpanded;renderScanner();}
 
 function scoreColor(s) {
   return s>=80?"green":s>=68?"yellow":"muted";
@@ -1635,7 +1600,7 @@ function accountStartBalance(account){return account==="SCALP"?scalpStartBalance
 function accountTrades(account){return trades.filter(t=>tradeAccount(t)===account);}
 function getAccountEquity(account){const start=accountStartBalance(account);return start+accountTrades(account).reduce((sum,t)=>sum+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(t.status==="CLOSED"?(+t.result||0)*(+t.capitalAtEntry||start)/100:0)),0);}
 function getPaperEquity(){return getAccountEquity(activePaperAccount);}
-function setPaperAccount(account){activePaperAccount=account==="SCALP"?"SCALP":"MAIN";timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));try{localStorage.setItem(PAPER_ACCOUNT_KEY,activePaperAccount);}catch{};$("paperAccountSelect").value=activePaperAccount;syncAutoOpenControls();renderPaperMetrics();renderJournal();refreshAll();}
+function setPaperAccount(account){activePaperAccount=account==="SCALP"?"SCALP":"MAIN";timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));try{localStorage.setItem(PAPER_ACCOUNT_KEY,activePaperAccount);}catch{};$("paperAccountSelect").value=activePaperAccount;renderPaperMetrics();renderJournal();refreshAll();}
 function setScalpCapital(value){const n=+value;if(!Number.isFinite(n)||n<10){alert("Минимальный стартовый капитал скальпинга — $10");$("scalpCapitalInput").value=scalpStartBalance;return;}scalpStartBalance=n;try{localStorage.setItem(SCALP_START_KEY,String(n));}catch{};renderPaperMetrics();renderJournal();}
 function setScalpFee(value){const n=+value;if(!Number.isFinite(n)||n<0||n>1){alert("Комиссия должна быть от 0 до 1% за сторону");$("scalpFeeInput").value=scalpFeePercent;return;}scalpFeePercent=n;try{localStorage.setItem(SCALP_FEE_KEY,String(n));}catch{};renderPaperMetrics();}
 function getTodayRealizedPnL() {
@@ -1678,14 +1643,7 @@ function renderPaperMetrics() {
   if($("paperDailyLimit"))$("paperDailyLimit").textContent="$"+number(limit,2);
 }
 
-function setAutoOpenEnabled(account,enabled){
-  if(account==="SCALP")autoOpenScalpEnabled=!!enabled;else autoOpenMainEnabled=!!enabled;
-  try{localStorage.setItem(account==="SCALP"?"TS20_AUTO_SCALP":"TS20_AUTO_MAIN",enabled?"1":"0");}catch{}
-}
-function syncAutoOpenControls(){if($("autoMainToggle"))$("autoMainToggle").checked=autoOpenMainEnabled;if($("autoScalpToggle"))$("autoScalpToggle").checked=autoOpenScalpEnabled;}
-
 function autoOpenPaperTrades(results) {
-  if(activePaperAccount==="SCALP"?!autoOpenScalpEnabled:!autoOpenMainEnabled)return;
   let stateChanged=false,opened=0;
   const nowDate=new Date(),todayKey=nowDate.getFullYear()+"-"+String(nowDate.getMonth()+1).padStart(2,"0")+"-"+String(nowDate.getDate()).padStart(2,"0");
   try{if(localStorage.getItem("TS17_AUTO_SIGNAL_DAY")!==todayKey){autoSignalState={};localStorage.setItem("TS17_AUTO_SIGNAL_DAY",todayKey);stateChanged=true;}}catch{}
@@ -1793,13 +1751,6 @@ function clearJournal() {
 
 }
 
-function setJournalTab(account){
-  if(account!=="SCALP"&&account!=="MAIN")account="MAIN";
-  if($("journalMainTab"))$("journalMainTab").classList.toggle("active",account==="MAIN");
-  if($("journalScalpTab"))$("journalScalpTab").classList.toggle("active",account==="SCALP");
-  setPaperAccount(account);
-}
-
 function renderJournal() {
   const activeTrades=accountTrades(activePaperAccount),closed=activeTrades.filter(t=>t.status==="CLOSED"),wins=closed.filter(t=>+t.result>0),loss=closed.filter(t=>+t.result<0),wr=closed.length?wins.length/closed.length*100:0,gp=wins.reduce((a,t)=>a+ +t.result,0),gl=Math.abs(loss.reduce((a,t)=>a+ +t.result,0));
   $("totalTrades").textContent=activeTrades.length;
@@ -1817,8 +1768,7 @@ function renderJournal() {
   const groupRows=Object.entries(groups).map(([name,items])=>{const positive=items.filter(t=>+t.result>0),negative=items.filter(t=>+t.result<0),profit=items.reduce((a,t)=>a+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100),0),grossWin=positive.reduce((a,t)=>a+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100),0),grossLoss=Math.abs(negative.reduce((a,t)=>a+(Number.isFinite(+t.pnlDollar)?+t.pnlDollar:(+t.result||0)*(+t.capitalAtEntry||PAPER_START_BALANCE)/100),0));return `<tr><td>${name}</td><td>${items.length}</td><td>${number(positive.length/items.length*100,1)}%</td><td class="${profit>=0?"green":"red"}">${profit>=0?"+":""}${number(profit,2)}</td><td>${grossLoss?number(grossWin/grossLoss,2):grossWin>0?"∞":"—"}</td></tr>`;});
   $("strategyStatsBody").innerHTML=groupRows.length?groupRows.join(""):'<tr><td colspan="5" class="muted">Пока нет закрытых сделок</td></tr>';
 
-const journalTrades=trades.filter(t=>tradeAccount(t)===activePaperAccount);
-  $("journalBody").innerHTML=journalTrades.length?journalTrades.slice().reverse().map(t=> {
+$("journalBody").innerHTML=trades.length?trades.slice().reverse().map(t=> {
     const r=+t.result||0,cls=r>0?"green":r<0?"red":"muted",status=t.status==="OPEN"?`OPEN${t.auto?" · AUTO":""} · ${t.tp1Hit?"TP1 ✓ · SL BE":"TP1 ○"} · ${t.tp2Hit?"TP2 ✓ · трейлинг":"TP2 ○"}`:`CLOSED · ${t.closeReason||""}`;
     const floating=t.status==="OPEN"?getTradeFloatingPnL(t,market[t.symbol]?.price||t.entry):0,floatClass=floating>0?"green":floating<0?"red":"muted";
     return `<tr><td>${t.date||"—"}</td><td>${tradeAccount(t)==="SCALP"?"⚡ SCALP":"MAIN"} · ${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td id="floating-${t.id}" class="${floatClass}">${t.status==="OPEN"?(floating>=0?"+$":"-$")+number(Math.abs(floating),2):"—"}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
@@ -1899,8 +1849,7 @@ function copyWallet(){if(navigator.clipboard?.writeText)navigator.clipboard.writ
 function openTronscan(){window.open("https://tronscan.org/#/address/"+WALLET,"_blank","noopener");}
 function showSupport(){$("supportModal").style.display="flex";}function hideSupport(){$("supportModal").style.display="none";}
 $("soundButton").textContent=soundEnabled?"🔔 Звук вкл.":"🔕 Звук выкл.";
-initChart();loadVisitorCount();renderNotificationCount();$("paperAccountSelect").value=activePaperAccount;$("scalpCapitalInput").value=scalpStartBalance;$("scalpFeeInput").value=scalpFeePercent;timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);syncAutoOpenControls();
-refreshAll();setInterval(refreshAll,180000);
+initChart();loadVisitorCount();renderNotificationCount();$("paperAccountSelect").value=activePaperAccount;$("scalpCapitalInput").value=scalpStartBalance;$("scalpFeeInput").value=scalpFeePercent;timeframe=activePaperAccount==="SCALP"?"5m":"15m";document.querySelectorAll(".toolbar button").forEach(b=>b.classList.toggle("active",b.textContent.trim()===(timeframe==="5m"?"5м":"15м")));renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);refreshAll();setInterval(refreshAll,180000);
 </script>
   
 <!-- РЕЙТИНГ СТРАТЕГИЙ -->
@@ -2336,4 +2285,4 @@ refreshAll();setInterval(refreshAll,180000);
 })();
 </script>
 </body>
-</html>
+  </html>

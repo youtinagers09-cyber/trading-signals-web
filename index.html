@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trading Signals Web 2.0 · Separate Scalp Account</title>
+<title>Trading Signals Web 2.1 · Trend Pullback + Breakout</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -472,7 +472,6 @@ h1 {
 </button>
 <button id="soundButton" onclick="toggleSound()">🔕 Звук выкл.</button>
 <button onclick="refreshAll()">↻ Обновить</button>
-<button onclick="location.href='large-volume.html'">📡 Крупные сделки</button>
 <button class="donate-button" onclick="showSupport()">♥ Поддержать</button>
 </div>
 </header>
@@ -494,21 +493,6 @@ h1 {
 <div class="metric-label">Сканировано</div>
 <div class="metric-value" id="coinCount">—</div>
 </div>
-</section>
-<section class="panel" id="btcIntelligencePanel">
-  <h2>🧠 BTC Market Intelligence · Binance Futures</h2>
-  <p class="muted small">Оценка рыночного перекоса по деривативным данным. Это не вероятность и не прогноз гарантированного движения.</p>
-  <div class="grid">
-    <div class="metric"><div class="metric-label">Уклон рынка</div><div class="metric-value yellow" id="btcBias">Загрузка…</div></div>
-    <div class="metric"><div class="metric-label">Сила модели</div><div class="metric-value" id="btcBiasScore">—</div></div>
-    <div class="metric"><div class="metric-label">Open Interest · изменение</div><div class="metric-value" id="btcOiChange">—</div></div>
-    <div class="metric"><div class="metric-label">Taker Buy / Sell</div><div class="metric-value" id="btcTakerRatio">—</div></div>
-    <div class="metric"><div class="metric-label">Long / Short accounts</div><div class="metric-value" id="btcLongShort">—</div></div>
-    <div class="metric"><div class="metric-label">Funding rate</div><div class="metric-value" id="btcFunding">—</div></div>
-    <div class="metric"><div class="metric-label">Цена фьючерса · 24ч</div><div class="metric-value" id="btcFuturesChange">—</div></div>
-    <div class="metric"><div class="metric-label">Обновлено</div><div class="metric-value" id="btcIntelUpdated">—</div></div>
-  </div>
-  <p class="muted small" id="btcIntelReason" style="margin-bottom:0">Ожидание данных…</p>
 </section>
 <section class="grid" style="margin-top:10px">
 <div class="metric">
@@ -833,7 +817,7 @@ let market= {
 
 let signalNotifications=[];
 try {
-  signalNotifications=JSON.parse(localStorage.getItem("TS17_SIGNAL_NOTIFICATIONS")||"[]");
+  signalNotifications=JSON.parse(localStorage.getItem("TPB20_SIGNAL_NOTIFICATIONS")||"[]");
   if(!Array.isArray(signalNotifications))signalNotifications=[];
 
 }
@@ -847,7 +831,7 @@ const SCALP_START_KEY="TS20_SCALP_START_BALANCE", SCALP_FEE_KEY="TS20_SCALP_FEE"
 let activePaperAccount="MAIN",scalpStartBalance=1000,scalpFeePercent=0.04;
 try{activePaperAccount=localStorage.getItem(PAPER_ACCOUNT_KEY)==="SCALP"?"SCALP":"MAIN";scalpStartBalance=Math.max(10,+localStorage.getItem(SCALP_START_KEY)||1000);scalpFeePercent=Math.max(0,+localStorage.getItem(SCALP_FEE_KEY)||0.04);}catch{}
 let autoSignalState={};
-try { autoSignalState=JSON.parse(localStorage.getItem("TS17_AUTO_SIGNAL_STATE")||"{}"); if(!autoSignalState||typeof autoSignalState!=="object")autoSignalState={}; } catch { autoSignalState={}; }
+try { autoSignalState=JSON.parse(localStorage.getItem("TPB20_AUTO_SIGNAL_STATE")||"{}"); if(!autoSignalState||typeof autoSignalState!=="object")autoSignalState={}; } catch { autoSignalState={}; }
 let tickerSocket=null, chartSocket=null, chartStreamGeneration=0, chartCandles=[];
 
 const $=id=>document.getElementById(id);
@@ -981,109 +965,90 @@ async function getCandles(sym,interval,limit=120) {
 }
 
 function makeSignal(sym,c15,c1,c4,ticker) {
-  const a=analyze(c15),b=analyze(c1),d=analyze(c4),price=+(ticker.lastPrice)||a.last;
-  let L=0,S=0,reasons=[];
+  // Единственная активная стратегия поиска: Trend Pullback + Breakout (TPB).
+  // Сигнал создаётся только после закрытия свечи 15m и подтверждения 1H/4H.
+  const a=analyze(c15), b=analyze(c1), d=analyze(c4);
+  const price=+(ticker.lastPrice)||a.last;
+  const last=c15.at(-1), prev=c15.at(-2), closes=c15.map(x=>x.close);
+  const e20=ema(closes,20), e50=ema(closes,50);
+  const e20Now=e20.at(-1), e20Prev=e20.at(-2);
+  const recent=c15.slice(-15);
+  let trueRangeSum=0,trueRangeCount=0;
+  for(let i=1;i<recent.length;i++){
+    const candle=recent[i],priorClose=recent[i-1].close;
+    trueRangeSum+=Math.max(candle.high-candle.low,Math.abs(candle.high-priorClose),Math.abs(candle.low-priorClose));
+    trueRangeCount++;
+  }
+  const atr=trueRangeSum/Math.max(1,trueRangeCount);
+  const volumeWindow=c15.slice(-21,-1);
+  const avgVol=volumeWindow.reduce((sum,c)=>sum+c.volume,0)/Math.max(1,volumeWindow.length);
+  const volRatio=avgVol>0?(last?.volume||0)/avgVol:0;
+  const histNow=a.macd.hist, histPrev=macd(closes.slice(0,-1)).hist;
+  const trendLong=b.trend==="LONG"&&d.trend==="LONG";
+  const trendShort=b.trend==="SHORT"&&d.trend==="SHORT";
 
-if(price>a.ema20) {
-    L+=12;
-    reasons.push("Цена выше EMA20")
-  }
-  else {
-    S+=12;
-    reasons.push("Цена ниже EMA20")
-  }
+  // Откат к EMA20, затем закрытие за максимумом/минимумом предыдущей свечи.
+  const pullbackLong=!!(last&&prev&&last.close>e20Now&&prev.low<=e20Prev+atr*0.35&&last.close>prev.high);
+  const pullbackShort=!!(last&&prev&&last.close<e20Now&&prev.high>=e20Prev-atr*0.35&&last.close<prev.low);
+  const rsiLong=a.rsi>=50&&a.rsi<=68;
+  const rsiShort=a.rsi>=32&&a.rsi<=50;
+  const macdLong=histNow>0&&histNow>=histPrev&&a.macd.line>a.macd.signal;
+  const macdShort=histNow<0&&histNow<=histPrev&&a.macd.line<a.macd.signal;
+  const volumeOk=volRatio>=1.1;
+  const stretch=Math.abs(price-e20Now)/Math.max(price,1e-12);
+  const notExtended=stretch<=0.012;
 
-if(a.ema20>a.ema50) {
-    L+=15;
-    reasons.push("EMA20 выше EMA50")
-  }
-  else {
-    S+=15;
-    reasons.push("EMA20 ниже EMA50")
-  }
+  const longSetup=trendLong&&pullbackLong&&rsiLong&&macdLong&&volumeOk&&notExtended;
+  const shortSetup=trendShort&&pullbackShort&&rsiShort&&macdShort&&volumeOk&&notExtended;
+  let side="WAIT",score=0,reasons=[];
 
-if(a.rsi>=52&&a.rsi<70) {
-    L+=12;
-    reasons.push("RSI поддерживает рост")
-  }
-  else if(a.rsi<=48&&a.rsi>30) {
-    S+=12;
-    reasons.push("RSI поддерживает снижение")
-  }
+  if(trendLong)reasons.push("Тренды 1H и 4H направлены вверх");
+  else if(trendShort)reasons.push("Тренды 1H и 4H направлены вниз");
+  else reasons.push("Нет согласованного тренда 1H/4H");
 
-if(a.macd.hist>0) {
-    L+=12;
-    reasons.push("MACD histogram положительная")
-  }
-  else if(a.macd.hist<0) {
-    S+=12;
-    reasons.push("MACD histogram отрицательная")
-  }
+  if(pullbackLong)reasons.push("Откат к EMA20 и пробой предыдущего максимума");
+  else if(pullbackShort)reasons.push("Откат к EMA20 и пробой предыдущего минимума");
+  else reasons.push("Нет подтверждённого выхода из отката");
 
-if(a.volRatio>=1.2) {
-    if(L>=S)L+=8;
-    else S+=8;
-    reasons.push("Объём выше среднего")
-  }
+  if(rsiLong)reasons.push("RSI подтверждает импульс LONG");
+  else if(rsiShort)reasons.push("RSI подтверждает импульс SHORT");
+  else reasons.push("RSI вне рабочего диапазона");
 
-if(b.trend==="LONG") {
-    L+=12;
-    reasons.push("Тренд 1H вверх")
-  }
-  else if(b.trend==="SHORT") {
-    S+=12;
-    reasons.push("Тренд 1H вниз")
-  }
+  if(macdLong)reasons.push("MACD подтверждает растущий импульс");
+  else if(macdShort)reasons.push("MACD подтверждает падающий импульс");
+  else reasons.push("MACD не подтверждает ускорение");
 
-if(d.trend==="LONG") {
-    L+=15;
-    reasons.push("Тренд 4H вверх")
-  }
-  else if(d.trend==="SHORT") {
-    S+=15;
-    reasons.push("Тренд 4H вниз")
-  }
+  if(volumeOk)reasons.push("Объём выше среднего минимум на 10%");
+  else reasons.push("Объём недостаточный");
 
-// Penalize counter-trend and overextended entries before assigning the final score.
-  if(L>S&&b.trend==="SHORT"){L-=8;reasons.push("Штраф: тренд 1H против LONG");}
-  if(S>L&&b.trend==="LONG"){S-=8;reasons.push("Штраф: тренд 1H против SHORT");}
-  if(L>S&&d.trend==="SHORT"){L-=15;reasons.push("Штраф: тренд 4H против LONG");}
-  if(S>L&&d.trend==="LONG"){S-=15;reasons.push("Штраф: тренд 4H против SHORT");}
-  if(L>S&&a.rsi>=72){L-=10;reasons.push("Штраф: RSI перекуплен");}
-  if(S>L&&a.rsi<=28){S-=10;reasons.push("Штраф: RSI перепродан");}
-let side="WAIT",score=Math.max(0,L,S);
-  if(L>=68&&L>S)side="LONG";
-  else if(S>=68&&S>L)side="SHORT";
+  if(notExtended)reasons.push("Цена не перегрета относительно EMA20");
+  else reasons.push("Цена слишком далеко от EMA20");
 
-const lastCandle=c15.at(-1),prevCandle=c15.at(-2);
-const macdLong=a.macd.hist>0&&a.macd.line>a.macd.signal;
-const macdShort=a.macd.hist<0&&a.macd.line<a.macd.signal;
-const candleLong=!!(lastCandle&&prevCandle&&lastCandle.close>prevCandle.close&&lastCandle.close>lastCandle.open);
-const candleShort=!!(lastCandle&&prevCandle&&lastCandle.close<prevCandle.close&&lastCandle.close<lastCandle.open);
-const trendsAligned=side==="LONG"?b.trend==="LONG"&&d.trend==="LONG":side==="SHORT"?b.trend==="SHORT"&&d.trend==="SHORT":false;
-const rsiInRange=side==="LONG"?a.rsi>=52&&a.rsi<=68:side==="SHORT"?a.rsi>=32&&a.rsi<=48:false;
-const momentumConfirmed=side==="LONG"?macdLong&&candleLong:side==="SHORT"?macdShort&&candleShort:false;
-const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Math.max(1,recent.length),dist=activePaperAccount==="SCALP"?Math.max(atr*1.1,price*.0015):Math.max(atr*1.5,price*.005),entry=price,stop=side==="SHORT"?entry+dist:entry-dist,risk=Math.abs(entry-stop);
-  const stretch=Math.abs(price-a.ema20)/Math.max(price,1e-12)*100;
-  if(side!=="WAIT"&&stretch>1.25){side="WAIT";reasons.push("Фильтр: цена далеко от EMA20 ("+stretch.toFixed(2)+"%)");}
-  if(side!=="WAIT"&&!trendsAligned){side="WAIT";reasons.push("Фильтр: тренды 1H и 4H не совпадают");}
-  if(side!=="WAIT"&&!rsiInRange){side="WAIT";reasons.push("Фильтр: RSI вне рабочего диапазона");}
-  if(side!=="WAIT"&&a.volRatio<.9){side="WAIT";reasons.push("Фильтр: объём ниже подтверждающего уровня");}
-  if(side!=="WAIT"&&!momentumConfirmed){side="WAIT";reasons.push("Фильтр: нет подтверждения MACD и свечи");}
-  if(side!=="WAIT"&&score<80){side="WAIT";reasons.push("Фильтр: сила сигнала ниже 80/100");}
+  if(longSetup){side="LONG";score=80+(volRatio>=1.5?10:0);}
+  else if(shortSetup){side="SHORT";score=80+(volRatio>=1.5?10:0);}
 
-const r2=activePaperAccount==="SCALP"?1.5:2,r3=activePaperAccount==="SCALP"?2:3;const tp1=side==="SHORT"?entry-risk:entry+risk,tp2=side==="SHORT"?entry-risk*r2:entry+risk*r2,tp3=side==="SHORT"?entry-risk*r3:entry+risk*r3;
+  const swing=c15.slice(-10);
+  const swingLow=Math.min(...swing.map(x=>x.low));
+  const swingHigh=Math.max(...swing.map(x=>x.high));
+  const entry=price;
+  const riskLong=Math.max(atr*1.5,entry-swingLow+atr*0.15);
+  const riskShort=Math.max(atr*1.5,swingHigh-entry+atr*0.15);
+  const risk=side==="LONG"?riskLong:riskShort;
+  const stop=side==="LONG"?entry-risk:side==="SHORT"?entry+risk:entry;
+  const tp1=side==="LONG"?entry+risk:side==="SHORT"?entry-risk:entry;
+  const tp2=side==="LONG"?entry+risk*2:side==="SHORT"?entry-risk*2:entry;
+  const tp3=side==="LONG"?entry+risk*3:side==="SHORT"?entry-risk*3:entry;
 
-if(side==="WAIT")reasons.push("Нет достаточных подтверждений");
-
-const strategy=side==="WAIT"?"No entry":(b.trend===side&&d.trend===side?"Trend alignment":"Momentum / partial trend");
-return {
-    symbol:sym,price,change:+ticker.priceChangePercent,volume:+ticker.quoteVolume,signal:side,score:Math.min(100,score),qualityApproved:side!=="WAIT"&&trendsAligned&&rsiInRange&&a.volRatio>=.9&&momentumConfirmed&&stretch<=1.25&&score>=80,rsi:a.rsi,ema20:a.ema20,ema50:a.ema50,trend:a.trend,trend1h:b.trend,trend4h:d.trend,volRatio:a.volRatio,strategy,entry,stop,tp1,tp2,tp3,candles:c15,reasons
-  }
-  ;
-
+  if(side==="WAIT")reasons.push("WAIT — обязательные условия стратегии не выполнены");
+  return {
+    symbol:sym,price,change:+ticker.priceChangePercent,volume:+ticker.quoteVolume,
+    signal:side,score:Math.min(100,score),qualityApproved:side!=="WAIT",
+    rsi:a.rsi,ema20:a.ema20,ema50:a.ema50,trend:a.trend,
+    trend1h:b.trend,trend4h:d.trend,volRatio,
+    strategy:"Trend Pullback + Breakout (TPB)",
+    entry,stop,tp1,tp2,tp3,candles:c15,reasons
+  };
 }
-
 async function scanCoin(sym,ticker) {
   const signalInterval=activePaperAccount==="SCALP"?( ["1m","3m","5m"].includes(timeframe)?timeframe:"5m" ):"15m";
   const [raw15,raw1,raw4]=await Promise.all([getCandles(sym,signalInterval,150),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
@@ -1092,40 +1057,6 @@ async function scanCoin(sym,ticker) {
   const c1=raw1.length>2?raw1.slice(0,-1):raw1;
   const c4=raw4.length>2?raw4.slice(0,-1):raw4;
   return makeSignal(sym,c15,c1,c4,ticker);
-}
-
-let btcIntelLastOI=null;
-async function updateBtcIntelligence(){
-  const base="https://fapi.binance.com";
-  const [oiNow,ls,taker,funding,ticker]=await Promise.all([
-    getJSON(base+"/fapi/v1/openInterest?symbol=BTCUSDT"),
-    getJSON(base+"/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=2"),
-    getJSON(base+"/futures/data/takerlongshortRatio?symbol=BTCUSDT&period=5m&limit=2"),
-    getJSON(base+"/fapi/v1/premiumIndex?symbol=BTCUSDT"),
-    getJSON(base+"/fapi/v1/ticker/24hr?symbol=BTCUSDT")
-  ]);
-  const oi=Number(oiNow.openInterest),lsNow=Array.isArray(ls)&&ls.length?Number(ls.at(-1).longShortRatio):NaN;
-  const takerNow=Array.isArray(taker)&&taker.length?Number(taker.at(-1).buySellRatio):NaN;
-  const fund=Number(funding.lastFundingRate),change=Number(ticker.priceChangePercent);
-  let oiChange=NaN;
-  if(Number.isFinite(oi)&&Number.isFinite(btcIntelLastOI)&&btcIntelLastOI>0)oiChange=(oi-btcIntelLastOI)/btcIntelLastOI*100;
-  if(Number.isFinite(oi))btcIntelLastOI=oi;
-  let score=0,notes=[];
-  if(Number.isFinite(takerNow)){if(takerNow>1.03){score+=25;notes.push("агрессивные покупки taker");}else if(takerNow<.97){score-=25;notes.push("агрессивные продажи taker");}}
-  if(Number.isFinite(oiChange)&&Math.abs(oiChange)>.03&&Number.isFinite(change)){if(change>.05&&oiChange>0){score+=20;notes.push("цена и Open Interest растут");}else if(change<-.05&&oiChange>0){score-=20;notes.push("цена падает при росте Open Interest");}else if(oiChange<0)notes.push("Open Interest сокращается");}
-  if(Number.isFinite(lsNow)){if(lsNow>1.15){score+=8;notes.push("аккаунтов в long больше");}else if(lsNow<.87){score-=8;notes.push("аккаунтов в short больше");}}
-  if(Number.isFinite(fund)){if(fund>.0005){score-=8;notes.push("положительный funding повышен");}else if(fund<-.0005){score+=8;notes.push("отрицательный funding");}}
-  score=Math.max(-100,Math.min(100,score));
-  const bias=score>=25?"LONG bias":score<=-25?"SHORT bias":"WAIT / нейтрально";
-  const biasEl=$("btcBias");biasEl.textContent=bias;biasEl.className="metric-value "+(score>=25?"green":score<=-25?"red":"yellow");
-  $("btcBiasScore").textContent=(score>0?"+":"")+score+" / 100";
-  $("btcOiChange").textContent=Number.isFinite(oiChange)?(oiChange>0?"+":"")+oiChange.toFixed(3)+"%":"собираем базу";
-  $("btcTakerRatio").textContent=Number.isFinite(takerNow)?takerNow.toFixed(3):"—";
-  $("btcLongShort").textContent=Number.isFinite(lsNow)?lsNow.toFixed(3):"—";
-  $("btcFunding").textContent=Number.isFinite(fund)?(fund*100).toFixed(4)+"%":"—";
-  $("btcFuturesChange").textContent=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
-  $("btcIntelUpdated").textContent=new Date().toLocaleTimeString("ru-RU");
-  $("btcIntelReason").textContent=notes.length?"Факторы: "+notes.join("; ")+". Итоговый уклон — эвристическая оценка, не статистически откалиброванная вероятность.":"Пока нет выраженного подтверждения со стороны деривативных метрик.";
 }
 
 async function refreshAll() {
@@ -1141,9 +1072,8 @@ const tickers=await getJSON(API+"/api/v3/ticker/24hr"),map= {
     tickers.forEach(t=>map[t.symbol]=t);
 
 updateMarketCards(map);
-    updateBtcIntelligence().catch(err=>console.warn("BTC Intelligence:",err));
 
- const prior= {
+const prior= {
       ...market
     }
     ,results=[];
@@ -1547,7 +1477,7 @@ function notifySignals(res,old) {
 
 function saveSignalNotifications() {
   try {
-    localStorage.setItem("TS17_SIGNAL_NOTIFICATIONS",JSON.stringify(signalNotifications));
+    localStorage.setItem("TPB20_SIGNAL_NOTIFICATIONS",JSON.stringify(signalNotifications));
 
   }
   catch(e) {
@@ -1714,7 +1644,7 @@ function autoOpenPaperTrades(results) {
     trades.push({id:Date.now()+Math.floor(Math.random()*1000),account:activePaperAccount,date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:activePaperAccount==="SCALP"?-(entry*quantity*scalpFeePercent/100):0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"EMA + RSI + MACD",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
     autoSignalState[signalKey]=side; stateChanged=true; opened++;
   }
-  if(stateChanged)try{localStorage.setItem("TS17_AUTO_SIGNAL_STATE",JSON.stringify(autoSignalState));}catch{}
+  if(stateChanged)try{localStorage.setItem("TPB20_AUTO_SIGNAL_STATE",JSON.stringify(autoSignalState));}catch{}
   if(opened){saveTrades();renderJournal();}
 }
 
@@ -1795,7 +1725,7 @@ function clearJournal() {
   if(!confirm("Удалить все сделки из журнала?"))return;
   trades=[];
   autoSignalState={};
-  try{localStorage.removeItem("TS17_AUTO_SIGNAL_STATE");localStorage.removeItem("TS17_AUTO_SIGNAL_DAY");}catch{}
+  try{localStorage.removeItem("TPB20_AUTO_SIGNAL_STATE");localStorage.removeItem("TS17_AUTO_SIGNAL_DAY");}catch{}
   saveTrades();
   renderJournal();
 

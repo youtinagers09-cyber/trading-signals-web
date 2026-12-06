@@ -1008,6 +1008,30 @@ async function getCandles(sym,interval,limit=120) {
 
 }
 
+// Исторические свечи для окна сделки: начинаем ДО входа, а не с последних свечей.
+async function getTradeHistoryCandles(sym,interval,trade){
+  const tfMs=({"1m":60000,"3m":180000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"2h":7200000,"4h":14400000,"6h":21600000,"8h":28800000,"12h":43200000,"1d":86400000,"1w":604800000})[interval]||900000;
+  const entryMs=Date.parse(trade.openedAt||"");
+  const closeMs=Date.parse(trade.closedAtISO||"");
+  const now=Date.now();
+  // Если у старой записи нет timestamp, безопасно используем обычную свежую загрузку.
+  if(!Number.isFinite(entryMs)) return getCandles(sym,interval,500);
+  const start=Math.max(0,entryMs-300*tfMs);
+  const desiredEnd=trade.status==="CLOSED"&&Number.isFinite(closeMs)?closeMs+100*tfMs:Math.min(now,entryMs+700*tfMs);
+  const end=Math.min(now,Math.max(entryMs+200*tfMs,desiredEnd));
+  const all=[];let cursor=start;const maxBars=5000;
+  while(cursor<=end&&all.length<maxBars){
+    const raw=await getJSON(`${API}/api/v3/klines?symbol=${sym}&interval=${interval}&startTime=${cursor}&endTime=${end}&limit=1000`);
+    if(!Array.isArray(raw)||!raw.length)break;
+    for(const k of raw){const c={time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5]};if(!all.length||c.time>all[all.length-1].time)all.push(c);}
+    const next=Number(raw[raw.length-1][0])+tfMs;
+    if(next<=cursor)break;
+    cursor=next;
+    if(raw.length<1000)break;
+  }
+  return all;
+}
+
 function makeSignal(sym,c15,c1,c4,ticker) {
   // Единственная активная стратегия поиска: Trend Pullback + Breakout (TPB).
   // Сигнал создаётся только после закрытия свечи 15m и подтверждения 1H/4H.
@@ -1918,7 +1942,7 @@ async function reloadTradeDetailChart(){
   tradeDetailSeries=tradeDetailChart.addCandlestickSeries({upColor:"#19c784",downColor:"#ff5364",borderUpColor:"#19c784",borderDownColor:"#ff5364",wickUpColor:"#19c784",wickDownColor:"#ff5364"});
   tradeDetailLines=[];
   try{
-    const tf=$("tradeDetailTf").value,cs=await getCandles(t.symbol,tf,300);
+    const tf=$("tradeDetailTf").value,cs=await getTradeHistoryCandles(t.symbol,tf,t);
     tradeDetailSeries.setData(cs);
     const levels=[{price:+t.entry,color:"#4da3ff",title:"ENTRY"},{price:+t.stop,color:"#ff5364",title:"SL"},
       {price:+t.tp1,color:"#19c784",title:"TP1"},{price:+t.tp2,color:"#19c784",title:"TP2"},{price:+t.tp3,color:"#19c784",title:"TP3"}];
@@ -1930,7 +1954,15 @@ async function reloadTradeDetailChart(){
     if(entryCandle)marks.push({time:entryCandle.time,position:t.side==="LONG"?"belowBar":"aboveBar",color:t.side==="LONG"?"#19c784":"#ff5364",shape:t.side==="LONG"?"arrowUp":"arrowDown",text:"ENTRY "+t.side});
     if(t.status==="CLOSED"&&Number.isFinite(closeTime)){const ex=candleAt(closeTime);if(ex)marks.push({time:ex.time,position:t.side==="LONG"?"aboveBar":"belowBar",color:(+t.pnlDollar||0)>=0?"#19c784":"#ff5364",shape:"circle",text:"EXIT"});}
     if(marks.length)tradeDetailSeries.setMarkers(marks);
-    tradeDetailChart.timeScale().fitContent();
+    // Показываем исторический участок вокруг входа; при короткой сделке помещаем и EXIT.
+    const entryIndex=cs.findIndex(c=>c.time>=Math.floor(openTime));
+    const exitIndex=t.status==="CLOSED"&&Number.isFinite(closeTime)?cs.findIndex(c=>c.time>=Math.floor(closeTime)):-1;
+    if(entryIndex>=0){
+      let from=Math.max(0,entryIndex-100),to=Math.min(cs.length-1,entryIndex+220);
+      if(exitIndex>=0&&exitIndex-entryIndex<=420){from=Math.max(0,Math.min(from,entryIndex-80));to=Math.min(cs.length-1,Math.max(to,exitIndex+80));}
+      if(to>from)tradeDetailChart.timeScale().setVisibleLogicalRange({from,to});
+      else tradeDetailChart.timeScale().fitContent();
+    }else tradeDetailChart.timeScale().fitContent();
     requestAnimationFrame(()=>updateTradeShades());
     tradeDetailChart.timeScale().subscribeVisibleLogicalRangeChange(()=>updateTradeShades());
     tradeDetailChart.subscribeCrosshairMove(()=>updateTradeShades());

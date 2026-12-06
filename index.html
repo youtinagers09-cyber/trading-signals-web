@@ -495,6 +495,21 @@ h1 {
 <div class="metric-value" id="coinCount">—</div>
 </div>
 </section>
+<section class="panel" id="btcIntelligencePanel">
+  <h2>🧠 BTC Market Intelligence · Binance Futures</h2>
+  <p class="muted small">Оценка рыночного перекоса по деривативным данным. Это не вероятность и не прогноз гарантированного движения.</p>
+  <div class="grid">
+    <div class="metric"><div class="metric-label">Уклон рынка</div><div class="metric-value yellow" id="btcBias">Загрузка…</div></div>
+    <div class="metric"><div class="metric-label">Сила модели</div><div class="metric-value" id="btcBiasScore">—</div></div>
+    <div class="metric"><div class="metric-label">Open Interest · изменение</div><div class="metric-value" id="btcOiChange">—</div></div>
+    <div class="metric"><div class="metric-label">Taker Buy / Sell</div><div class="metric-value" id="btcTakerRatio">—</div></div>
+    <div class="metric"><div class="metric-label">Long / Short accounts</div><div class="metric-value" id="btcLongShort">—</div></div>
+    <div class="metric"><div class="metric-label">Funding rate</div><div class="metric-value" id="btcFunding">—</div></div>
+    <div class="metric"><div class="metric-label">Цена фьючерса · 24ч</div><div class="metric-value" id="btcFuturesChange">—</div></div>
+    <div class="metric"><div class="metric-label">Обновлено</div><div class="metric-value" id="btcIntelUpdated">—</div></div>
+  </div>
+  <p class="muted small" id="btcIntelReason" style="margin-bottom:0">Ожидание данных…</p>
+</section>
 <section class="grid" style="margin-top:10px">
 <div class="metric">
 <div class="metric-label">LONG-сигналы</div>
@@ -1079,6 +1094,40 @@ async function scanCoin(sym,ticker) {
   return makeSignal(sym,c15,c1,c4,ticker);
 }
 
+let btcIntelLastOI=null;
+async function updateBtcIntelligence(){
+  const base="https://fapi.binance.com";
+  const [oiNow,ls,taker,funding,ticker]=await Promise.all([
+    getJSON(base+"/fapi/v1/openInterest?symbol=BTCUSDT"),
+    getJSON(base+"/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=2"),
+    getJSON(base+"/futures/data/takerlongshortRatio?symbol=BTCUSDT&period=5m&limit=2"),
+    getJSON(base+"/fapi/v1/premiumIndex?symbol=BTCUSDT"),
+    getJSON(base+"/fapi/v1/ticker/24hr?symbol=BTCUSDT")
+  ]);
+  const oi=Number(oiNow.openInterest),lsNow=Array.isArray(ls)&&ls.length?Number(ls.at(-1).longShortRatio):NaN;
+  const takerNow=Array.isArray(taker)&&taker.length?Number(taker.at(-1).buySellRatio):NaN;
+  const fund=Number(funding.lastFundingRate),change=Number(ticker.priceChangePercent);
+  let oiChange=NaN;
+  if(Number.isFinite(oi)&&Number.isFinite(btcIntelLastOI)&&btcIntelLastOI>0)oiChange=(oi-btcIntelLastOI)/btcIntelLastOI*100;
+  if(Number.isFinite(oi))btcIntelLastOI=oi;
+  let score=0,notes=[];
+  if(Number.isFinite(takerNow)){if(takerNow>1.03){score+=25;notes.push("агрессивные покупки taker");}else if(takerNow<.97){score-=25;notes.push("агрессивные продажи taker");}}
+  if(Number.isFinite(oiChange)&&Math.abs(oiChange)>.03&&Number.isFinite(change)){if(change>.05&&oiChange>0){score+=20;notes.push("цена и Open Interest растут");}else if(change<-.05&&oiChange>0){score-=20;notes.push("цена падает при росте Open Interest");}else if(oiChange<0)notes.push("Open Interest сокращается");}
+  if(Number.isFinite(lsNow)){if(lsNow>1.15){score+=8;notes.push("аккаунтов в long больше");}else if(lsNow<.87){score-=8;notes.push("аккаунтов в short больше");}}
+  if(Number.isFinite(fund)){if(fund>.0005){score-=8;notes.push("положительный funding повышен");}else if(fund<-.0005){score+=8;notes.push("отрицательный funding");}}
+  score=Math.max(-100,Math.min(100,score));
+  const bias=score>=25?"LONG bias":score<=-25?"SHORT bias":"WAIT / нейтрально";
+  const biasEl=$("btcBias");biasEl.textContent=bias;biasEl.className="metric-value "+(score>=25?"green":score<=-25?"red":"yellow");
+  $("btcBiasScore").textContent=(score>0?"+":"")+score+" / 100";
+  $("btcOiChange").textContent=Number.isFinite(oiChange)?(oiChange>0?"+":"")+oiChange.toFixed(3)+"%":"собираем базу";
+  $("btcTakerRatio").textContent=Number.isFinite(takerNow)?takerNow.toFixed(3):"—";
+  $("btcLongShort").textContent=Number.isFinite(lsNow)?lsNow.toFixed(3):"—";
+  $("btcFunding").textContent=Number.isFinite(fund)?(fund*100).toFixed(4)+"%":"—";
+  $("btcFuturesChange").textContent=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
+  $("btcIntelUpdated").textContent=new Date().toLocaleTimeString("ru-RU");
+  $("btcIntelReason").textContent=notes.length?"Факторы: "+notes.join("; ")+". Итоговый уклон — эвристическая оценка, не статистически откалиброванная вероятность.":"Пока нет выраженного подтверждения со стороны деривативных метрик.";
+}
+
 async function refreshAll() {
   if(scanBusy)return;
   scanBusy=true;
@@ -1092,8 +1141,9 @@ const tickers=await getJSON(API+"/api/v3/ticker/24hr"),map= {
     tickers.forEach(t=>map[t.symbol]=t);
 
 updateMarketCards(map);
+    updateBtcIntelligence().catch(err=>console.warn("BTC Intelligence:",err));
 
-const prior= {
+ const prior= {
       ...market
     }
     ,results=[];

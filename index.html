@@ -473,6 +473,18 @@ h1 {
     font-size: 10px;
   }
 }
+
+#tradeDetailModal{display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);padding:12px;overflow:auto;align-items:center;justify-content:center}
+#tradeDetailModal.show{display:flex}
+.trade-detail-panel{width:100%;max-width:1100px;max-height:96vh;overflow:auto;background:#0b0e11;border:1px solid #2b3139;border-radius:12px;padding:16px}
+.trade-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.trade-detail-metric{background:#161a1e;border:1px solid #2b3139;border-radius:8px;padding:10px;font-size:12px}
+.trade-detail-metric b{display:block;font-size:15px;margin-top:5px;color:#eaecef}
+#tradeDetailChart{height:420px;min-height:320px}
+.trade-detail-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.trade-detail-toolbar button.active{background:#f0b90b;color:#111}
+@media(max-width:650px){.trade-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#tradeDetailChart{height:340px}.trade-detail-panel{padding:10px}}
+
 </style>
 </head>
 <body>
@@ -581,6 +593,8 @@ h1 {
 <section class="panel">
 <h2 id="chartTitle">График BTCUSDT</h2>
 <div class="toolbar">
+<button onclick="setTimeframe('1m',this)">1м</button>
+<button onclick="setTimeframe('5m',this)">5м</button>
 <button class="active" onclick="setTimeframe('15m',this)">15м</button>
 <button onclick="setTimeframe('1h',this)">1ч</button>
 <button onclick="setTimeframe('4h',this)">4ч</button>
@@ -779,6 +793,18 @@ h1 {
 </section>
 <div id="signalToast" role="status" aria-live="polite">
 </div>
+
+<div id="tradeDetailModal" onclick="if(event.target===this)closeTradeDetail()">
+ <div class="trade-detail-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 id="tradeDetailTitle">Детали сделки</h2><button onclick="closeTradeDetail()">Закрыть ✕</button></div>
+  <div class="trade-detail-toolbar"><span class="muted small">История свечей:</span><button onclick="setTradeDetailTimeframe('1m',this)">1м</button><button class="active" onclick="setTradeDetailTimeframe('5m',this)">5м</button><button onclick="setTradeDetailTimeframe('15m',this)">15м</button><button onclick="setTradeDetailTimeframe('1h',this)">1ч</button><button onclick="setTradeDetailTimeframe('4h',this)">4ч</button><span class="muted small" id="tradeDetailChartInfo">Загрузка 1000 свечей…</span></div>
+  <div id="tradeDetailChart"></div>
+  <div class="trade-detail-grid" id="tradeDetailMetrics"></div>
+  <section class="panel" style="margin-top:10px"><h3>Почему появился сигнал</h3><div id="tradeDetailReasons" class="small muted">Данные сигнала</div></section>
+  <section class="panel" style="margin-top:10px"><h3>Риск и прибыль по уровням</h3><div id="tradeDetailTargets" class="small"></div></section>
+ </div>
+</div>
+
 <div id="notificationModal" onclick="if(event.target===this)hideNotifications()">
 <div class="panel notification-panel">
 <h2>🔔 История сигналов</h2>
@@ -955,7 +981,7 @@ function analyze(c) {
 
 }
 
-async function getCandles(sym,interval,limit=120) {
+async function getCandles(sym,interval,limit=1000) {
   const raw=await getJSON(`${API}/api/v3/klines?symbol=${sym}&interval=${interval}&limit=${limit}`);
   return raw.map(k=>( {
     time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5]
@@ -1345,7 +1371,7 @@ async function loadChart(sym) {
   if(!chart)return;
   $("chartInfo").textContent="Загрузка…";
   try {
-    const cs=await getCandles(sym,timeframe,200);
+    const cs=await getCandles(sym,timeframe,1000);
     chartCandles=cs.slice();
     candleSeries.setData(cs);
     const cl=cs.map(c=>c.close),e20=ema(cl,20),e50=ema(cl,50);
@@ -1585,7 +1611,13 @@ function autoOpenPaperTrades(results) {
     const previous=autoSignalState[x.symbol]||"";
     // Record WAIT so a later fresh signal can trigger again. Repeated scans of the same side do not duplicate trades.
     if(side==="WAIT") { if(previous!=="WAIT") { autoSignalState[x.symbol]="WAIT"; stateChanged=true; } continue; }
-    if(previous===side)continue;
+    if(previous===side) {
+      const matchingOpen=trades.some(t=>t.symbol===x.symbol&&t.side===side&&t.status==="OPEN");
+      const anyRecorded=trades.some(t=>t.symbol===x.symbol&&t.side===side&&t.auto);
+      if(matchingOpen||anyRecorded)continue;
+      // Repair a stale localStorage signal state that prevented the first paper entry.
+      autoSignalState[x.symbol]="WAIT";
+    }
     if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { autoSignalState[x.symbol]=side; stateChanged=true; continue; }
     if(trades.filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN)continue;
     const originalEntry=+x.entry||+x.price,entry=+x.price||originalEntry,shift=entry-originalEntry;
@@ -1593,7 +1625,7 @@ function autoOpenPaperTrades(results) {
     const distance=Math.abs(entry-stop); if(!distance||!Number.isFinite(distance))continue;
     const equity=Math.max(0,getPaperEquity()),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=riskCash/distance;
     const now=new Date();
-    trades.push({id:Date.now()+Math.floor(Math.random()*1000),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"EMA + RSI + MACD",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
+    trades.push({id:Date.now()+Math.floor(Math.random()*1000),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,score:+x.score||0,signalSnapshot:{score:+x.score||0,signal:side,strategy:x.strategy||"Signal",rsi:x.rsi,trend15m:x.trend,trend1h:x.trend1h,trend4h:x.trend4h,volRatio:x.volRatio,reasons:Array.isArray(x.reasons)?x.reasons.slice():[],capturedAt:now.toISOString()},timeframe:"15m",entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"Signal",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
     autoSignalState[x.symbol]=side; stateChanged=true; opened++;
   }
   if(stateChanged)try{localStorage.setItem("TS17_AUTO_SIGNAL_STATE",JSON.stringify(autoSignalState));}catch{}
@@ -1608,7 +1640,7 @@ function addTrade() {
   if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { alert("По этой монете уже есть открытая сделка."); return; }
   const now=new Date(),entry=+x.price||+x.entry,shift=entry-(+x.entry||entry),stop=(+x.stop||entry)-shift,tp1=(+x.tp1||entry)-shift,tp2=(+x.tp2||entry)-shift,tp3=(+x.tp3||entry)-shift;
   const equity=Math.max(0,getPaperEquity()),distance=Math.abs(entry-stop),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=distance?riskCash/distance:0;
-  trades.push({id:Date.now(),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side:x.signal,entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:false,strategy:"Manual",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
+  trades.push({id:Date.now(),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side:x.signal,score:+x.score||0,signalSnapshot:{score:+x.score||0,signal:x.signal,strategy:x.strategy||"Signal",rsi:x.rsi,trend15m:x.trend,trend1h:x.trend1h,trend4h:x.trend4h,volRatio:x.volRatio,reasons:Array.isArray(x.reasons)?x.reasons.slice():[],capturedAt:now.toISOString()},timeframe:"15m",entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:false,strategy:"Manual",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
   saveTrades(); renderJournal(); alert("Виртуальная сделка добавлена в журнал.");
 }
 
@@ -1701,7 +1733,7 @@ function renderJournal() {
 
 $("journalBody").innerHTML=trades.length?trades.slice().reverse().map(t=> {
     const r=+t.result||0,cls=r>0?"green":r<0?"red":"muted",status=t.status==="OPEN"?`OPEN${t.auto?" · AUTO":""} · ${t.tp1Hit?"TP1 ✓ · SL BE":"TP1 ○"} · ${t.tp2Hit?"TP2 ✓ · трейлинг":"TP2 ○"}`:`CLOSED · ${t.closeReason||""}`;
-    return `<tr><td>${t.date||"—"}</td><td>${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="deleteTrade(${t.id})">✕</button></td></tr>`;
+    return `<tr class="trade-journal-row" title="Нажмите, чтобы открыть график сделки" style="cursor:pointer" onclick="openTradeDetail(${t.id})"><td>${t.date||"—"}</td><td>${t.symbol}</td><td class="${t.side==="LONG"?"green":"red"}">${t.side}</td><td>${priceFormat(t.entry)}</td><td>${priceFormat(t.stop)}</td><td>${status}</td><td class="${cls}">${number(r,2)}%</td><td>${t.status==="OPEN"?`<button onclick="event.stopPropagation();closeTrade(${t.id})">Закрыть</button>`:""}<button onclick="event.stopPropagation();deleteTrade(${t.id})">✕</button></td></tr>`;
 
   }
   ).join(""):'<tr><td colspan="8" class="muted">Сделок пока нет</td></tr>';
@@ -1710,6 +1742,7 @@ $("journalBody").innerHTML=trades.length?trades.slice().reverse().map(t=> {
 
 }
 
+\nlet tradeDetailChart=null,tradeDetailCandles=null,tradeDetailSeries=null,tradeDetailSymbol=null,tradeDetailTf="5m",tradeDetailCurrent=null,tradeDetailPriceLines=[];\nfunction closeTradeDetail(){ $("tradeDetailModal").classList.remove("show"); if(tradeDetailChart){try{tradeDetailChart.remove();}catch{} tradeDetailChart=null;tradeDetailSeries=null;} }\nfunction setTradeDetailTimeframe(tf,btn){tradeDetailTf=tf;document.querySelectorAll(".trade-detail-toolbar button").forEach(b=>b.classList.remove("active"));if(btn)btn.classList.add("active");if(tradeDetailCurrent)loadTradeDetailChart(tradeDetailCurrent);} \nfunction tradeMoney(v){return (v>=0?"+$":"-$")+number(Math.abs(v),2);}\nfunction openTradeDetail(id){const t=trades.find(x=>String(x.id)===String(id));if(!t)return;tradeDetailCurrent=t;tradeDetailSymbol=t.symbol;tradeDetailTf="5m";$("tradeDetailModal").classList.add("show");$("tradeDetailTitle").textContent=`${t.symbol} · ${t.side} · ${t.auto?"Сигнальная сделка":"Сделка"}`;$("tradeDetailChartInfo").textContent="Загружаю 1000 свечей…";document.querySelectorAll(".trade-detail-toolbar button").forEach(b=>{b.classList.toggle("active",b.textContent.trim()==="5м")});renderTradeDetailInfo(t);loadTradeDetailChart(t);}\nfunction renderTradeDetailInfo(t){const qty=+t.quantity||0,entry=+t.entry||0,sl=+(t.initialStop??t.stop)||0,risk=qty*Math.abs(entry-sl),notional=qty*entry,dir=t.side==="SHORT"?-1:1,profits=[t.tp1,t.tp2,t.tp3].map((p,i)=>((+p-entry)*dir*qty*[.5,.25,.25][i]));const snap=t.signalSnapshot||{};$("tradeDetailMetrics").innerHTML=[["Размер позиции",`$${number(notional,2)} · ${number(qty,6)} ${t.symbol.replace("USDT","")}`],["Риск при исходном SL",`-$${number(risk,2)}`],["Сила сигнала",`${Number(snap.score??t.score??0)}/100`],["Текущий PnL",tradeMoney(+t.pnlDollar||0)]].map(([a,b])=>`<div class="trade-detail-metric">${a}<b>${b}</b></div>`).join("");const reasons=Array.isArray(snap.reasons)&&snap.reasons.length?snap.reasons:["Для старой сделки критерии сигнала не были сохранены в журнале."];$("tradeDetailReasons").innerHTML=`<p><b>Стратегия:</b> ${snap.strategy||t.strategy||"—"}</p><p><b>Тренды:</b> 15м ${snap.trend15m||"—"} · 1ч ${snap.trend1h||"—"} · 4ч ${snap.trend4h||"—"}</p><p><b>RSI:</b> ${Number.isFinite(+snap.rsi)?number(+snap.rsi,1):"—"} · <b>Объём:</b> ${Number.isFinite(+snap.volRatio)?number(+snap.volRatio,2)+"x":"—"}</p><ul>${reasons.map(r=>`<li>${String(r).replace(/[<>]/g,"")}</li>`).join("")}</ul><p class="muted">Время сигнала: ${snap.capturedAt?new Date(snap.capturedAt).toLocaleString("ru-RU"):t.openedAt?new Date(t.openedAt).toLocaleString("ru-RU"):t.date||"—"}</p>`;$("tradeDetailTargets").innerHTML=`<p>Entry: <b>${priceFormat(entry)}</b> · исходный SL: <b class="red">${priceFormat(sl)}</b> · риск: <b class="red">-$${number(risk,2)}</b></p><p>TP1 ${priceFormat(t.tp1)} (50% позиции): <b class="green">${tradeMoney(profits[0])}</b> ${t.tp1Hit?"✓":""}</p><p>TP2 ${priceFormat(t.tp2)} (25% позиции): <b class="green">${tradeMoney(profits[1])}</b> ${t.tp2Hit?"✓":""}</p><p>TP3 ${priceFormat(t.tp3)} (25% позиции): <b class="green">${tradeMoney(profits[2])}</b> ${t.tp3Hit?"✓":""}</p><p><b>Потенциальная прибыль при всех TP:</b> <span class="green">${tradeMoney(profits.reduce((a,b)=>a+b,0))}</span></p><p class="muted">Прибыль рассчитана от исходного объёма позиции с распределением 50% / 25% / 25%; комиссии и проскальзывание не учитываются.</p>`;}\nasync function loadTradeDetailChart(t){const el=$("tradeDetailChart");if(!el)return;try{const cs=await getTradeCandles(t.symbol,tradeDetailTf,t.openedAt);if(!cs.length)throw Error("No candles");if(tradeDetailChart){try{tradeDetailChart.remove();}catch{}tradeDetailChart=null;}tradeDetailChart=LightweightCharts.createChart(el,{width:el.clientWidth,height:el.clientHeight||420,layout:{background:{type:"solid",color:"#0b0e11"},textColor:"#848e9c",fontFamily:"Arial",fontSize:12},grid:{vertLines:{color:"#1e2329"},horzLines:{color:"#1e2329"}},rightPriceScale:{borderColor:"#2b3139",scaleMargins:{top:.08,bottom:.08}},timeScale:{borderColor:"#2b3139",timeVisible:true,secondsVisible:false,rightOffset:8,barSpacing:6},crosshair:{mode:LightweightCharts.CrosshairMode.Normal},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true}}});const baseEntry=+t.entry,baseStop=+(t.initialStop??t.stop),baseLong=t.side==="LONG";const zone=(level,color)=>{const a=tradeDetailChart.addAreaSeries({baseValue:{type:"price",price:baseEntry},topColor:color,bottomColor:color,lineColor:"rgba(0,0,0,0)",lineWidth:1,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});a.setData(cs.map(c=>({time:c.time,value:level})));};zone(baseStop,"rgba(246,70,93,0.18)");zone(+t.tp1,"rgba(14,203,129,0.13)");zone(+t.tp2,"rgba(14,203,129,0.09)");zone(+t.tp3,"rgba(14,203,129,0.06)");tradeDetailSeries=tradeDetailChart.addCandlestickSeries({upColor:"#0ecb81",downColor:"#f6465d",borderUpColor:"#0ecb81",borderDownColor:"#f6465d",wickUpColor:"#0ecb81",wickDownColor:"#f6465d"});tradeDetailSeries.setData(cs);const entry=+t.entry,stop=+(t.initialStop??t.stop),long=t.side==="LONG";const addLine=(price,color,title,style=LightweightCharts.LineStyle.Solid)=>tradeDetailSeries.createPriceLine({price,color,lineWidth:2,lineStyle:style,axisLabelVisible:true,title});addLine(entry,"#f0b90b","ENTRY");addLine(stop,"#f6465d","SL");addLine(+t.tp1,"#0ecb81","TP1");addLine(+t.tp2,"#0ecb81","TP2");addLine(+t.tp3,"#0ecb81","TP3");const openStamp=Date.parse(t.openedAt||"")/1000,targetStamp=Number.isFinite(openStamp)?openStamp:cs[0].time;const markerTime=cs.reduce((best,c)=>Math.abs(c.time-targetStamp)<Math.abs(best-targetStamp)?c.time:best,cs[0].time);tradeDetailSeries.setMarkers([{time:markerTime,position:long?"belowBar":"aboveBar",color:"#f0b90b",shape:long?"arrowUp":"arrowDown",text:`${t.side} · entry`}]);tradeDetailChart.timeScale().fitContent();tradeDetailCandles=cs;$("tradeDetailChartInfo").textContent=`${t.symbol} · ${tradeDetailTf} · ${cs.length} свечей (до 1000)`;setTimeout(()=>{if(tradeDetailChart)tradeDetailChart.applyOptions({width:el.clientWidth,height:el.clientHeight||420});},60);}catch(e){$("tradeDetailChartInfo").textContent="Ошибка загрузки истории: "+(e.message||e);console.error("Trade detail chart",e);}}\n
 function renderBalanceChart() {
   const el=$("balanceChart");
   if(!window.LightweightCharts)return;
@@ -1779,6 +1812,7 @@ function copyWallet(){if(navigator.clipboard?.writeText)navigator.clipboard.writ
 function openTronscan(){window.open("https://tronscan.org/#/address/"+WALLET,"_blank","noopener");}
 function showSupport(){$("supportModal").style.display="flex";}function hideSupport(){$("supportModal").style.display="none";}
 $("soundButton").textContent=soundEnabled?"🔔 Звук вкл.":"🔕 Звук выкл.";
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeTradeDetail();});
 initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderPaperMetrics();calculateRisk();connectTickerStream();loadChart(selectedSymbol);refreshAll();setInterval(refreshAll,180000);
 </script>
   
@@ -2214,4 +2248,4 @@ initChart();loadVisitorCount();renderNotificationCount();renderJournal();renderP
 })();
 </script>
 </body>
-  </html>
+</html>

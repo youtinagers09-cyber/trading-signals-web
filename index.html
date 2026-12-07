@@ -714,7 +714,7 @@ h1 {
 <div class="metric"><div class="metric-label">Дневной лимит</div><div class="metric-value" id="paperDailyLimit">$30.00</div></div>
 </div>
 <div class="form-row">
-<button class="action-button" onclick="addTrade()">＋ Добавить вручную</button><span class="small green">● Автосделки · риск 1% · максимум 5 позиций · лимит убытка 3%/день</span>
+<button class="action-button" onclick="addTrade()">＋ Добавить вручную</button><span class="small green">● Автосделки · риск 1% · максимум 5 позиций · лимит убытка 3%/день</span><div id="autoTradeStatus" class="small muted" style="width:100%;margin-top:5px">Автосделки: ожидание сигналов…</div>
 <button onclick="exportCSV()">Экспорт CSV</button>
 <button onclick="clearJournal()">Очистить</button>
 </div>
@@ -1144,6 +1144,8 @@ async function refreshAll() {
       renderScanner();
       renderTopSignals();
       if(market[selectedSymbol])showDetails(market[selectedSymbol]);
+      // Open paper entries as soon as a batch has produced qualifying signals.
+      autoOpenPaperTrades(results);
     }
     if(!results.length)throw Error("Сканер не получил свечи. Проверьте доступ к Binance Kline API.");
     notifySignals(results,prior);
@@ -1609,32 +1611,47 @@ function renderPaperMetrics() {
 function autoOpenPaperTrades(results) {
   let stateChanged=false,opened=0;
   const nowDate=new Date(),todayKey=nowDate.getFullYear()+"-"+String(nowDate.getMonth()+1).padStart(2,"0")+"-"+String(nowDate.getDate()).padStart(2,"0");
+  const statusReasons=new Set();
   try{if(localStorage.getItem("TS17_AUTO_SIGNAL_DAY")!==todayKey){autoSignalState={};localStorage.setItem("TS17_AUTO_SIGNAL_DAY",todayKey);stateChanged=true;}}catch{}
-  if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)) { renderPaperMetrics(); return; }
+  if(getTodayRealizedPnL()<=-(PAPER_START_BALANCE*PAPER_DAILY_LOSS_LIMIT/100)) {
+    statusReasons.add("достигнут дневной лимит убытка");
+    if($("autoTradeStatus"))$("autoTradeStatus").textContent="Автосделки остановлены: "+[...statusReasons].join("; ");
+    renderPaperMetrics(); return;
+  }
   for(const x of results) {
     const side=["LONG","SHORT"].includes(x.signal)&&x.score>=70?x.signal:"WAIT";
-    const previous=autoSignalState[x.symbol]||"";
-    // Record WAIT so a later fresh signal can trigger again. Repeated scans of the same side do not duplicate trades.
-    if(side==="WAIT") { if(previous!=="WAIT") { autoSignalState[x.symbol]="WAIT"; stateChanged=true; } continue; }
-    if(previous===side) {
-      const matchingOpen=trades.some(t=>t.symbol===x.symbol&&t.side===side&&t.status==="OPEN");
-      const anyRecorded=trades.some(t=>t.symbol===x.symbol&&t.side===side&&t.auto);
-      if(matchingOpen||anyRecorded)continue;
-      // Repair a stale localStorage signal state that prevented the first paper entry.
-      autoSignalState[x.symbol]="WAIT";
+    if(side==="WAIT") { if(autoSignalState[x.symbol]!=="WAIT") { autoSignalState[x.symbol]="WAIT"; stateChanged=true; } continue; }
+    const active=trades.find(t=>t.symbol===x.symbol&&t.status==="OPEN");
+    if(active) {
+      autoSignalState[x.symbol]=active.side; stateChanged=true;
+      statusReasons.add("уже есть открытая позиция по "+x.symbol);
+      continue;
     }
-    if(trades.some(t=>t.symbol===x.symbol&&t.status==="OPEN")) { autoSignalState[x.symbol]=side; stateChanged=true; continue; }
-    if(trades.filter(t=>t.status==="OPEN").length>=PAPER_MAX_OPEN)continue;
+    // Re-entry is allowed after a closed paper trade, but not repeatedly every scan.
+    const lastAuto=trades.filter(t=>t.symbol===x.symbol&&t.auto&&t.openedAt)
+      .sort((a,b)=>Date.parse(b.openedAt)-Date.parse(a.openedAt))[0];
+    if(lastAuto&&Date.now()-Date.parse(lastAuto.openedAt)<15*60*1000) {
+      statusReasons.add("пауза повторного входа 15 мин: "+x.symbol);
+      continue;
+    }
+    const openCount=trades.filter(t=>t.status==="OPEN").length;
+    if(openCount>=PAPER_MAX_OPEN) { statusReasons.add("достигнут лимит "+PAPER_MAX_OPEN+" открытых позиций"); continue; }
     const originalEntry=+x.entry||+x.price,entry=+x.price||originalEntry,shift=entry-originalEntry;
     const stop=(+x.stop||entry)-shift,tp1=(+x.tp1||entry)-shift,tp2=(+x.tp2||entry)-shift,tp3=(+x.tp3||entry)-shift;
-    const distance=Math.abs(entry-stop); if(!distance||!Number.isFinite(distance))continue;
+    const distance=Math.abs(entry-stop);
+    if(!distance||!Number.isFinite(distance)||!Number.isFinite(entry)||entry<=0) { statusReasons.add("некорректный Entry/SL: "+x.symbol); continue; }
     const equity=Math.max(0,getPaperEquity()),riskCash=equity*PAPER_RISK_PERCENT/100,quantity=riskCash/distance;
+    if(!Number.isFinite(quantity)||quantity<=0) { statusReasons.add("не удалось рассчитать размер позиции: "+x.symbol); continue; }
     const now=new Date();
     trades.push({id:Date.now()+Math.floor(Math.random()*1000),date:now.toLocaleString("ru-RU"),symbol:x.symbol,side,score:+x.score||0,signalSnapshot:{score:+x.score||0,signal:side,strategy:x.strategy||"Signal",rsi:x.rsi,trend15m:x.trend,trend1h:x.trend1h,trend4h:x.trend4h,volRatio:x.volRatio,reasons:Array.isArray(x.reasons)?x.reasons.slice():[],capturedAt:now.toISOString()},timeframe:"15m",entry,stop,tp1,tp2,tp3,initialStop:stop,tp1Hit:false,tp2Hit:false,tp3Hit:false,status:"OPEN",result:0,pnlDollar:0,capitalAtEntry:equity,riskCash,quantity,remainingQty:quantity,realizedFraction:0,auto:true,strategy:x.strategy||"Signal",peakPrice:entry,trailingActive:false,openedAt:now.toISOString()});
     autoSignalState[x.symbol]=side; stateChanged=true; opened++;
   }
   if(stateChanged)try{localStorage.setItem("TS17_AUTO_SIGNAL_STATE",JSON.stringify(autoSignalState));}catch{}
-  if(opened){saveTrades();renderJournal();}
+  if(opened){saveTrades();renderJournal();renderPaperMetrics();}
+  if($("autoTradeStatus")) {
+    if(opened)$("autoTradeStatus").textContent="Автосделки: открыто "+opened+" бумажн. "+(opened===1?"сделка":"сделок")+" по сигналам ≥70.";
+    else $("autoTradeStatus").textContent=statusReasons.size?"Автосделки: "+[...statusReasons].slice(0,3).join(" · "):"Автосделки: новых сигналов ≥70 нет; проверка активна.";
+  }
 }
 
 function addTrade() {

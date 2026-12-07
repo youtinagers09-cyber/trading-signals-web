@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trading Signals Web 2.2 · Scanner Progress + Signal Score 70</title>
+<title>Trading Signals Web 2.3 · Scanner Progress + Signal Score 70</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
@@ -1102,7 +1102,8 @@ return {
 }
 
 async function scanCoin(sym,ticker) {
-  const [c15,c1,c4]=await Promise.all([getCandles(sym,"15m",120),getCandles(sym,"1h",80),getCandles(sym,"4h",80)]);
+  // 60 candles are enough for EMA50, RSI and volume checks; the detailed chart keeps its separate 1000-candle history.
+  const [c15,c1,c4]=await Promise.all([getCandles(sym,"15m",60),getCandles(sym,"1h",60),getCandles(sym,"4h",60)]);
   return makeSignal(sym,c15,c1,c4,ticker);
 
 }
@@ -1121,8 +1122,8 @@ async function refreshAll() {
     const available=SYMBOLS.filter(s=>map[s]);
     if(!available.length)throw Error("Нет доступных USDT-монет из списка сканера");
     $("connectionStatus").textContent=`● Сканирование 0/${available.length}`;
-    for(let i=0;i<available.length;i+=4){
-      const batch=available.slice(i,i+4);
+    for(let i=0;i<available.length;i+=8){
+      const batch=available.slice(i,i+8);
       const done=await Promise.allSettled(batch.map(s=>scanCoin(s,map[s])));
       done.forEach(r=>{
         if(r.status==="fulfilled"){
@@ -1135,7 +1136,7 @@ async function refreshAll() {
       });
       completed+=batch.length;
       // Render partial results so the page never appears frozen while the full scan runs.
-      $("connectionStatus").textContent=`● Сканирование ${completed}/${available.length}`;
+      $("connectionStatus").textContent=`● Быстрое сканирование ${completed}/${available.length}`;
       $("coinCount").textContent=results.length;
       $("longCount").textContent=results.filter(x=>x.signal==="LONG").length;
       $("shortCount").textContent=results.filter(x=>x.signal==="SHORT").length;

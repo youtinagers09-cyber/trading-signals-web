@@ -1002,103 +1002,233 @@ async function getCandles(sym,interval,limit=1000) {
 
 }
 
-function makeSignal(sym,c15,c1,c4,ticker) {
-  const a=analyze(c15),b=analyze(c1),d=analyze(c4),price=a.last;
-  let L=0,S=0,reasons=[];
+function makeSignal(sym, c15, c1, c4, ticker) {
+  const a = analyze(c15);
+  const b = analyze(c1);
+  const d = analyze(c4);
 
-if(price>a.ema20) {
-    L+=12;
-    reasons.push("Цена выше EMA20")
-  }
-  else {
-    S+=12;
-    reasons.push("Цена ниже EMA20")
-  }
+  const price = a.last;
+  let L = 0;
+  let S = 0;
+  const reasons = [];
 
-if(a.ema20>a.ema50) {
-    L+=15;
-    reasons.push("EMA20 выше EMA50")
-  }
-  else {
-    S+=15;
-    reasons.push("EMA20 ниже EMA50")
+  // Цена относительно EMA20
+  if (price > a.ema20) {
+    L += 12;
+    reasons.push("Цена выше EMA20");
+  } else {
+    S += 12;
+    reasons.push("Цена ниже EMA20");
   }
 
-if(a.rsi>=52&&a.rsi<70) {
-    L+=12;
-    reasons.push("RSI поддерживает рост")
-  }
-  else if(a.rsi<=48&&a.rsi>30) {
-    S+=12;
-    reasons.push("RSI поддерживает снижение")
-  }
-
-if(a.macd.hist>0) {
-    L+=12;
-    reasons.push("MACD histogram положительная")
-  }
-  else if(a.macd.hist<0) {
-    S+=12;
-    reasons.push("MACD histogram отрицательная")
+  // EMA20 / EMA50
+  if (a.ema20 > a.ema50) {
+    L += 15;
+    reasons.push("EMA20 выше EMA50");
+  } else {
+    S += 15;
+    reasons.push("EMA20 ниже EMA50");
   }
 
-if(a.volRatio>=1.2) {
-    if(L>=S)L+=8;
-    else S+=8;
-    reasons.push("Объём выше среднего")
+  // RSI
+  if (a.rsi >= 52 && a.rsi < 70) {
+    L += 12;
+    reasons.push("RSI поддерживает рост");
+  } else if (a.rsi <= 48 && a.rsi > 30) {
+    S += 12;
+    reasons.push("RSI поддерживает снижение");
   }
 
-if(b.trend==="LONG") {
-    L+=12;
-    reasons.push("Тренд 1H вверх")
-  }
-  else if(b.trend==="SHORT") {
-    S+=12;
-    reasons.push("Тренд 1H вниз")
-  }
-
-if(d.trend==="LONG") {
-    L+=15;
-    reasons.push("Тренд 4H вверх")
-  }
-  else if(d.trend==="SHORT") {
-    S+=15;
-    reasons.push("Тренд 4H вниз")
+  // MACD
+  if (a.macd.hist > 0) {
+    L += 12;
+    reasons.push("MACD histogram положительная");
+  } else if (a.macd.hist < 0) {
+    S += 12;
+    reasons.push("MACD histogram отрицательная");
   }
 
-// Penalize counter-trend and overextended entries before assigning the final score.
-  if(L>S&&b.trend==="SHORT"){L-=8;reasons.push("Штраф: тренд 1H против LONG");}
-  if(S>L&&b.trend==="LONG"){S-=8;reasons.push("Штраф: тренд 1H против SHORT");}
-  if(L>S&&d.trend==="SHORT"){L-=15;reasons.push("Штраф: тренд 4H против LONG");}
-  if(S>L&&d.trend==="LONG"){S-=15;reasons.push("Штраф: тренд 4H против SHORT");}
-  if(L>S&&a.rsi>=72){L-=10;reasons.push("Штраф: RSI перекуплен");}
-  if(S>L&&a.rsi<=28){S-=10;reasons.push("Штраф: RSI перепродан");}
-const rawScore=Math.max(L,S);
-  // The raw weighted score has a theoretical maximum of 86; normalize it to 0–100.
-  const score=Number.isFinite(rawScore)?Math.round(Math.min(100,Math.max(0,rawScore)/86*100)):0;
-  let side="WAIT";
-  if(score>=70&&L>S)side="LONG";
-  else if(score>=70&&S>L)side="SHORT";
+  // Объём
+  if (a.volRatio >= 1.2) {
+    if (L >= S) {
+      L += 8;
+    } else {
+      S += 8;
+    }
 
-const recent=c15.slice(-14),atr=recent.reduce((sum,c)=>sum+(c.high-c.low),0)/Math.max(1,recent.length),dist=Math.max(atr*1.5,price*.005),entry=price,stop=side==="SHORT"?entry+dist:entry-dist,risk=Math.abs(entry-stop);
-  const stretch=Math.abs(price-a.ema20)/Math.max(price,1e-12)*100;
-  if(side!=="WAIT"&&stretch>2){side="WAIT";reasons.push("Фильтр: цена слишком далеко от EMA20 ("+stretch.toFixed(2)+"%)");}
-
-const tp1=side==="SHORT"?entry-risk:entry+risk,tp2=side==="SHORT"?entry-risk*2:entry+risk*2,tp3=side==="SHORT"?entry-risk*3:entry+risk*3;
-
-if(side!=="WAIT"&&a.volRatio<.65) {
-    side="WAIT";
-    reasons.push("Сигнал отфильтрован: объём слишком низкий");
-
+    reasons.push("Объём выше среднего");
   }
-  if(side==="WAIT")reasons.push("Нет достаточных подтверждений");
 
-const strategy=side==="WAIT"?"No entry":(b.trend===side&&d.trend===side?"Trend alignment":"Momentum / partial trend");
-return {
-    symbol:sym,price,change:+ticker.priceChangePercent,volume:+ticker.quoteVolume,signal:side,score:Math.min(100,score),rsi:a.rsi,ema20:a.ema20,ema50:a.ema50,trend:a.trend,trend1h:b.trend,trend4h:d.trend,volRatio:a.volRatio,strategy,entry,stop,tp1,tp2,tp3,candles:c15,reasons
+  // Тренд 1H
+  if (b.trend === "LONG") {
+    L += 12;
+    reasons.push("Тренд 1H вверх");
+  } else if (b.trend === "SHORT") {
+    S += 12;
+    reasons.push("Тренд 1H вниз");
   }
-  ;
 
+  // Тренд 4H
+  if (d.trend === "LONG") {
+    L += 15;
+    reasons.push("Тренд 4H вверх");
+  } else if (d.trend === "SHORT") {
+    S += 15;
+    reasons.push("Тренд 4H вниз");
+  }
+
+  // Штраф за противоречие тренду
+  if (L > S && b.trend === "SHORT") {
+    L -= 8;
+    reasons.push("Штраф: тренд 1H против LONG");
+  }
+
+  if (S > L && b.trend === "LONG") {
+    S -= 8;
+    reasons.push("Штраф: тренд 1H против SHORT");
+  }
+
+  if (L > S && d.trend === "SHORT") {
+    L -= 15;
+    reasons.push("Штраф: тренд 4H против LONG");
+  }
+
+  if (S > L && d.trend === "LONG") {
+    S -= 15;
+    reasons.push("Штраф: тренд 4H против SHORT");
+  }
+
+  // Штраф за экстремальный RSI
+  if (L > S && a.rsi >= 72) {
+    L -= 10;
+    reasons.push("Штраф: RSI перекуплен");
+  }
+
+  if (S > L && a.rsi <= 28) {
+    S -= 10;
+    reasons.push("Штраф: RSI перепродан");
+  }
+
+  // Фильтр расстояния от EMA20
+  const stretch =
+    Math.abs(price - a.ema20) /
+    Math.max(price, 1e-12) * 100;
+
+  if (stretch > 2) {
+    if (L > S) {
+      L -= 12;
+    } else if (S > L) {
+      S -= 12;
+    }
+
+    reasons.push(
+      "Штраф: цена далеко от EMA20 (" +
+      stretch.toFixed(2) + "%)"
+    );
+  }
+
+  // Фильтр слабого объёма
+  if (a.volRatio < 0.65) {
+    if (L > S) {
+      L -= 8;
+    } else if (S > L) {
+      S -= 8;
+    }
+
+    reasons.push(
+      "Штраф: объём ниже 65% среднего"
+    );
+  }
+
+  // Итоговый балл
+  const rawScore = Math.max(L, S);
+
+  const score = Number.isFinite(rawScore)
+    ? Math.round(
+        Math.min(100, Math.max(0, rawScore) / 86 * 100)
+      )
+    : 0;
+
+  // Порог сигнала — 70 баллов
+  let side = "WAIT";
+
+  if (score >= 70 && L > S) {
+    side = "LONG";
+  } else if (score >= 70 && S > L) {
+    side = "SHORT";
+  }
+
+  if (side === "WAIT") {
+    reasons.push(
+      "Нет достаточных подтверждений для сигнала от 70 баллов"
+    );
+  }
+
+  // Расчёт стопа по диапазону последних 14 закрытых свечей
+  const recent = c15.slice(-14);
+
+  const atr = recent.reduce(
+    (sum, candle) => sum + (candle.high - candle.low),
+    0
+  ) / Math.max(1, recent.length);
+
+  const dist = Math.max(atr * 1.5, price * 0.005);
+
+  const entry = price;
+
+  const stop = side === "SHORT"
+    ? entry + dist
+    : entry - dist;
+
+  const risk = Math.abs(entry - stop);
+
+  const tp1 = side === "SHORT"
+    ? entry - risk
+    : entry + risk;
+
+  const tp2 = side === "SHORT"
+    ? entry - risk * 2
+    : entry + risk * 2;
+
+  const tp3 = side === "SHORT"
+    ? entry - risk * 3
+    : entry + risk * 3;
+
+  const strategy = side === "WAIT"
+    ? "No entry"
+    : b.trend === side && d.trend === side
+      ? "Trend alignment"
+      : "Momentum / partial trend";
+
+  return {
+    symbol: sym,
+    price,
+    change: +ticker.priceChangePercent,
+    volume: +ticker.quoteVolume,
+
+    signal: side,
+    score: Math.min(100, score),
+
+    rsi: a.rsi,
+    ema20: a.ema20,
+    ema50: a.ema50,
+
+    trend: a.trend,
+    trend1h: b.trend,
+    trend4h: d.trend,
+
+    volRatio: a.volRatio,
+    strategy,
+
+    entry,
+    stop,
+    tp1,
+    tp2,
+    tp3,
+
+    candles: c15,
+    reasons
+  };
 }
 
 async function scanCoin(sym, ticker) {

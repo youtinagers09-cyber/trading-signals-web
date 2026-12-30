@@ -329,6 +329,23 @@ h1 {
 .toolbar button.active { background:#2b3139; color:#f0b90b; border-color:#f0b90b; }
 @media (max-width:600px) { #chart { height:360px; } }
 
+
+/* Whale Tracker */
+.whale-nav{background:#17344b;border-color:#28658a}
+.whale-panel{margin-top:15px}
+.whale-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.whale-controls label{font-size:12px;color:var(--muted)}
+.whale-controls input,.whale-controls select{max-width:160px}
+.whale-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.whale-table-wrap{overflow-x:auto}
+.whale-table{min-width:760px}
+.whale-table td{white-space:nowrap}
+.whale-buy{color:var(--green);font-weight:bold}
+.whale-sell{color:var(--red);font-weight:bold}
+.whale-note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px}
+.whale-status{font-size:12px;color:var(--muted);margin:8px 0}
+@media(max-width:700px){.whale-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
   
 <style>
@@ -489,7 +506,7 @@ h1 {
 </head>
 <body>
 <header>
-<h1>📊 TRADING SIGNALS <span class="blue">2.2</span>
+<h1>📊 TRADING SIGNALS <span class="blue">2.4</span>
 </h1>
 <div class="header-right">
 <span class="status" id="connectionStatus">● Подключение…</span>
@@ -498,7 +515,8 @@ h1 {
 <button onclick="showNotifications()">🔔 Сигналы <span id="notificationCount">0</span>
 </button>
 <button id="soundButton" onclick="toggleSound()">🔕 Звук выкл.</button>
-<button onclick="refreshAll()">↻ Обновить</button>
+<button class="whale-nav" onclick="showWhaleTracker()">🐋 Whale Tracker</button>
+  <button onclick="refreshAll()">↻ Обновить</button>
 <button class="donate-button" onclick="showSupport()">♥ Поддержать</button>
 </div>
 </header>
@@ -590,6 +608,48 @@ h1 {
 </div>
 </section>
 </div>
+
+<section class="panel whale-panel" id="whaleTracker">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <h2>🐋 WHALE TRACKER · Bybit Spot + Futures</h2>
+    <span class="status" id="whaleConnectionStatus">Ожидание запуска</span>
+  </div>
+  <p class="muted small">Сканирование крупных исполненных сделок по публичным рыночным данным Bybit. Это поток сделок, а не идентификация владельцев кошельков.</p>
+  <div class="whale-stats">
+    <div class="metric"><div class="metric-label">Инструментов найдено</div><div class="metric-value" id="whaleSymbolsCount">—</div></div>
+    <div class="metric"><div class="metric-label">Проверено инструментов</div><div class="metric-value" id="whaleScannedCount">0</div></div>
+    <div class="metric"><div class="metric-label">Крупных покупок</div><div class="metric-value green" id="whaleBuyCount">0</div></div>
+    <div class="metric"><div class="metric-label">Крупных продаж</div><div class="metric-value red" id="whaleSellCount">0</div></div>
+  </div>
+  <div class="whale-controls">
+    <label>Рынок</label>
+    <select id="whaleCategory" onchange="restartWhaleScan()">
+      <option value="all">Все рынки</option>
+      <option value="spot">Spot</option>
+      <option value="linear">Futures USDT/USDC</option>
+      <option value="inverse">Inverse Futures</option>
+    </select>
+    <label>Минимальный объём USD</label>
+    <input id="whaleMinUsd" type="number" min="1000" step="1000" value="100000" onchange="renderWhaleTrades()">
+    <label>Направление</label>
+    <select id="whaleSideFilter" onchange="renderWhaleTrades()">
+      <option value="all">Покупки + продажи</option>
+      <option value="Buy">Только покупки</option>
+      <option value="Sell">Только продажи</option>
+    </select>
+    <button class="action-button" onclick="restartWhaleScan()">↻ Запустить / обновить</button>
+    <button onclick="clearWhaleHistory()">Очистить историю</button>
+  </div>
+  <div class="whale-status" id="whaleProgress">Список инструментов ещё не загружен.</div>
+  <div class="whale-table-wrap">
+    <table class="whale-table">
+      <thead><tr><th>Время</th><th>Рынок</th><th>Монета</th><th>Сторона</th><th>Цена</th><th>Объём монет</th><th>Сумма USD*</th><th>Trade ID</th></tr></thead>
+      <tbody id="whaleTradesBody"><tr><td colspan="8" class="muted">Ожидание данных Bybit…</td></tr></tbody>
+    </table>
+  </div>
+  <p class="whale-note">* Для пар с котировкой не в USD оценка суммы может быть приблизительной. Bybit REST отдаёт последние публичные сделки по каждому инструменту; сканер проверяет инструменты по очереди из-за ограничений API. Он не видит приватные адреса, не связывает сделки с конкретными кошельками и не гарантирует обнаружение каждой крупной операции. Для on-chain мониторинга адресов потребуются отдельные источники данных для каждой сети.</p>
+</section>
+
 <section class="panel">
 <h2 id="chartTitle">График BTCUSDT</h2>
 <div class="toolbar">
@@ -825,7 +885,7 @@ h1 {
 <button onclick="hideSupport()">Закрыть</button>
 </div>
 </div>
-<div class="panel muted small">Trading Signals Web 2.2 · Paper Trading · Binance WebSocket. Сигналы информационные, не гарантируют прибыль. Реальные ордера не выставляются.</div>
+<div class="panel muted small">Trading Signals Web 2.4 · Paper Trading · Binance market scanner + Bybit Whale Tracker. Сигналы информационные, не гарантируют прибыль. Реальные ордера не выставляются.</div>
 </main>
 <script>
 "use strict";
@@ -1995,6 +2055,202 @@ function openTronscan(){window.open("https://tronscan.org/#/address/"+WALLET,"_b
 function showSupport(){$("supportModal").style.display="flex";}function hideSupport(){$("supportModal").style.display="none";}
 $("soundButton").textContent=soundEnabled?"🔔 Звук вкл.":"🔕 Звук выкл.";
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeTradeDetail();});
+
+// ==================== BYBIT WHALE FLOW MONITOR ====================
+// Public Bybit market trades only. A trade's aggressor side is not a wallet identity.
+const BYBIT_PUBLIC = "https://api.bybit.com";
+let whaleUniverse = [];
+let whaleQueue = [];
+let whaleCursor = 0;
+let whaleTimer = null;
+let whaleBusy = false;
+let whaleHistory = [];
+let whaleSeen = new Set();
+let whaleScanned = 0;
+let whaleBuyTotal = 0;
+let whaleSellTotal = 0;
+const WHALE_BATCH_SIZE = 5;
+const WHALE_INTERVAL_MS = 3500;
+const WHALE_HISTORY_LIMIT = 250;
+
+async function bybitGet(path) {
+  const response = await fetch(BYBIT_PUBLIC + path, {cache:"no-store"});
+  if (!response.ok) throw new Error("Bybit HTTP " + response.status);
+  const data = await response.json();
+  if (data.retCode !== 0) throw new Error(data.retMsg || ("Bybit error " + data.retCode));
+  return data.result || {};
+}
+
+async function fetchBybitInstruments(category) {
+  let cursor = "";
+  const out = [];
+  for (let page = 0; page < 8; page++) {
+    const url = `/v5/market/instruments-info?category=${category}&limit=1000` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "");
+    const result = await bybitGet(url);
+    out.push(...(result.list || []));
+    cursor = result.nextPageCursor || "";
+    if (!cursor) break;
+  }
+  return out.filter(x => x.status === "Trading" && x.symbol);
+}
+
+async function loadWhaleUniverse() {
+  const selected = $("whaleCategory")?.value || "all";
+  const categories = selected === "all" ? ["spot","linear","inverse"] : [selected];
+  $("whaleConnectionStatus").textContent = "Загрузка списка Bybit…";
+  const lists = await Promise.all(categories.map(async category => {
+    const items = await fetchBybitInstruments(category);
+    return items.map(x => ({
+      category,
+      symbol:x.symbol,
+      baseCoin:x.baseCoin || "",
+      quoteCoin:x.quoteCoin || "",
+      // Turnover sorting helps scan the most active symbols first.
+      turnover:0
+    }));
+  }));
+  const all = lists.flat();
+  // Fetch ticker snapshots by category and prioritize active instruments.
+  await Promise.all(categories.map(async category => {
+    try {
+      const result = await bybitGet(`/v5/market/tickers?category=${category}`);
+      const map = new Map((result.list || []).map(t => [t.symbol,t]));
+      all.filter(x => x.category === category).forEach(x => {
+        const t = map.get(x.symbol);
+        x.turnover = Number(t?.turnover24h || t?.turnover24h || 0);
+      });
+    } catch (e) { console.warn("Bybit tickers", category, e); }
+  }));
+  all.sort((a,b) => b.turnover-a.turnover);
+  whaleUniverse = all;
+  whaleQueue = all.slice();
+  whaleCursor = 0;
+  whaleScanned = 0;
+  $("whaleSymbolsCount").textContent = all.length.toLocaleString("ru-RU");
+  $("whaleScannedCount").textContent = "0";
+  $("whaleProgress").textContent = `Загружено ${all.length} инструментов. Проверяем последние сделки по очереди.`;
+  $("whaleConnectionStatus").textContent = "Список загружен";
+  renderWhaleTrades();
+}
+
+function whaleUsdValue(trade, instrument) {
+  const price = Number(trade.price || 0);
+  const size = Number(trade.size || 0);
+  const quote = String(instrument.quoteCoin || "").toUpperCase();
+  const stableQuotes = ["USDT","USDC","USD","USDE","FDUSD","DAI"];
+  if (stableQuotes.includes(quote)) return price * size;
+  // For inverse contracts, Bybit's size is commonly quote-currency value.
+  if (instrument.category === "inverse") return size;
+  return price * size; // Approximation for non-USD quote currencies.
+}
+
+async function scanWhaleInstrument(instrument) {
+  const result = await bybitGet(`/v5/market/recent-trade?category=${instrument.category}&symbol=${encodeURIComponent(instrument.symbol)}&limit=60`);
+  const tradesList = result.list || [];
+  const minUsd = Math.max(1000, Number($("whaleMinUsd")?.value || 100000));
+  for (const trade of tradesList) {
+    const id = String(trade.execId || `${trade.time}-${trade.price}-${trade.size}-${trade.side}`);
+    const key = `${instrument.category}:${instrument.symbol}:${id}`;
+    if (whaleSeen.has(key)) continue;
+    whaleSeen.add(key);
+    const usd = whaleUsdValue(trade, instrument);
+    if (!Number.isFinite(usd) || usd < minUsd) continue;
+    whaleHistory.unshift({
+      key, id, category:instrument.category, symbol:instrument.symbol,
+      side:trade.side, price:Number(trade.price), size:Number(trade.size),
+      usd, time:Number(trade.time || Date.now()), isBlockTrade:!!trade.isBlockTrade
+    });
+    if (trade.side === "Buy") whaleBuyTotal++;
+    else if (trade.side === "Sell") whaleSellTotal++;
+  }
+  if (whaleSeen.size > 12000) {
+    whaleSeen = new Set([...whaleSeen].slice(-6000));
+  }
+  whaleHistory = whaleHistory.slice(0,WHALE_HISTORY_LIMIT);
+}
+
+async function whaleScanTick() {
+  if (whaleBusy || !whaleQueue.length) return;
+  whaleBusy = true;
+  try {
+    const batch = [];
+    for (let i=0; i<WHALE_BATCH_SIZE && whaleQueue.length; i++) {
+      if (whaleCursor >= whaleQueue.length) whaleCursor = 0;
+      batch.push(whaleQueue[whaleCursor++]);
+    }
+    const results = await Promise.allSettled(batch.map(scanWhaleInstrument));
+    whaleScanned += batch.length;
+    const failed = results.filter(x => x.status === "rejected").length;
+    $("whaleScannedCount").textContent = whaleScanned.toLocaleString("ru-RU");
+    $("whaleBuyCount").textContent = whaleBuyTotal.toLocaleString("ru-RU");
+    $("whaleSellCount").textContent = whaleSellTotal.toLocaleString("ru-RU");
+    $("whaleProgress").textContent = `Проверено ${whaleScanned} запросов; в списке ${whaleUniverse.length} инструментов. Ошибок в последней пачке: ${failed}.`;
+    $("whaleConnectionStatus").textContent = failed ? "Работает · есть пропуски" : "● Сканирование";
+    $("whaleConnectionStatus").style.color = failed ? "var(--yellow)" : "var(--green)";
+    renderWhaleTrades();
+  } catch (e) {
+    $("whaleConnectionStatus").textContent = "Ошибка Bybit API";
+    $("whaleProgress").textContent = e.message || String(e);
+    console.error("Whale scan",e);
+  } finally {
+    whaleBusy = false;
+  }
+}
+
+async function restartWhaleScan() {
+  if (whaleTimer) { clearInterval(whaleTimer); whaleTimer = null; }
+  try {
+    await loadWhaleUniverse();
+    await whaleScanTick();
+    whaleTimer = setInterval(whaleScanTick,WHALE_INTERVAL_MS);
+  } catch (e) {
+    $("whaleConnectionStatus").textContent = "Не удалось подключиться";
+    $("whaleProgress").textContent = e.message || String(e);
+    console.error("Bybit whale init",e);
+  }
+}
+
+function renderWhaleTrades() {
+  const body = $("whaleTradesBody");
+  if (!body) return;
+  const minUsd = Math.max(1000,Number($("whaleMinUsd")?.value || 100000));
+  const side = $("whaleSideFilter")?.value || "all";
+  const category = $("whaleCategory")?.value || "all";
+  const rows = whaleHistory.filter(t =>
+    t.usd >= minUsd &&
+    (side === "all" || t.side === side) &&
+    (category === "all" || t.category === category)
+  ).slice(0,100);
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="8" class="muted">Крупных сделок по текущему фильтру пока нет. Сканирование продолжается.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(t => {
+    const sideText = t.side === "Buy" ? "BUY · агрессивная покупка" : "SELL · агрессивная продажа";
+    const sideClass = t.side === "Buy" ? "whale-buy" : "whale-sell";
+    const time = new Date(t.time).toLocaleString("ru-RU");
+    return `<tr><td>${time}</td><td>${t.category.toUpperCase()}</td><td><b>${t.symbol}</b></td><td class="${sideClass}">${sideText}</td><td>${priceFormat(t.price)}</td><td>${number(t.size,6)}</td><td class="${sideClass}">$${number(t.usd,0)}</td><td title="${t.id}">${String(t.id).slice(0,12)}</td></tr>`;
+  }).join("");
+}
+
+function clearWhaleHistory() {
+  whaleHistory = [];
+  whaleSeen.clear();
+  whaleBuyTotal = 0;
+  whaleSellTotal = 0;
+  $("whaleBuyCount").textContent = "0";
+  $("whaleSellCount").textContent = "0";
+  renderWhaleTrades();
+}
+
+function showWhaleTracker() {
+  const panel = $("whaleTracker");
+  if (!panel) return;
+  panel.scrollIntoView({behavior:"smooth",block:"start"});
+  if (!whaleUniverse.length && !whaleBusy) restartWhaleScan();
+}
+
+
 function startApp(){
   // One initialization error must not prevent market data from loading.
   const safe=(label,fn)=>{try{const r=fn();if(r&&typeof r.catch==="function")r.catch(e=>console.error(label,e));}catch(e){console.error(label,e);}};
@@ -2008,6 +2264,7 @@ function startApp(){
   safe("Chart loading",()=>loadChart(selectedSymbol));
   // Start the REST scanner even if chart or WebSocket initialization fails.
   safe("Market scanner",()=>refreshAll());
+  safe("Bybit Whale Tracker",()=>restartWhaleScan());
   setInterval(()=>safe("Scheduled market scanner",()=>refreshAll()),180000);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",startApp,{once:true});
